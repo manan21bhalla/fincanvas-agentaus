@@ -11,10 +11,8 @@
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import type { Db } from "@fincanvas/db";
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@fincanvas/shared";
 import type { Env } from "./env";
-
-/** Shortest password we accept. Long beats complicated, so no other rules. */
-export const MIN_PASSWORD_LENGTH = 10;
 
 export interface AuthSettings {
   /** Signs session cookies. At least 32 random characters. */
@@ -48,8 +46,8 @@ export function createAuth(settings: AuthSettings, database: BetterAuthOptions["
     trustedOrigins: [settings.baseURL],
     emailAndPassword: {
       enabled: true,
-      minPasswordLength: MIN_PASSWORD_LENGTH,
-      maxPasswordLength: 128,
+      minPasswordLength: PASSWORD_MIN_LENGTH,
+      maxPasswordLength: PASSWORD_MAX_LENGTH,
       // Signing up signs you in. Email verification arrives with email sending (Phase 7).
       autoSignIn: true,
       requireEmailVerification: false,

@@ -53,6 +53,10 @@ Everything is done by prompt, in plain English.
 
 Later: payments, bank feeds, cash-flow forecasting, BAS summaries, voice prompts, mobile app, shared Spaces.
 
+## Documentation
+
+How everything works, kept up to date as we build: **[docs/](docs/README.md)**: [getting started](docs/getting-started.md), [API reference](docs/api.md), [login](docs/auth.md), [database](docs/database.md) and [testing](docs/testing.md).
+
 ## Getting started
 
 ### What you need

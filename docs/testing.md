@@ -1,0 +1,55 @@
+# Testing
+
+```bash
+pnpm check                              # everything: lint, typecheck, test
+pnpm --filter @fincanvas/api test       # one package
+pnpm --filter @fincanvas/db exec vitest # one package, re-running on save
+```
+
+## Where tests live
+
+Each app and package keeps its tests in `tests/`, next to `src/`, laid out like `src/`. A test
+imports the code it tests with `../src/...`. Shared test helpers go in `tests/helpers/` and are
+not tests themselves.
+
+```
+packages/shared/tests/money.test.ts       tests packages/shared/src/money.ts
+apps/api/tests/routes/me.test.ts          tests apps/api/src/routes/me.ts
+apps/api/tests/helpers/api.ts             startApi, a cookie-keeping browser, test login settings
+packages/db/tests/schema/                 the rules Postgres enforces, one file per schema step
+packages/db/tests/seed/                   the demo data's stories, and the Phase 1 check
+```
+
+## Tests that need a database
+
+Tests that talk to Postgres run only when `DATABASE_URL` is set, and are skipped otherwise:
+
+```ts
+describe.skipIf(!process.env.DATABASE_URL)("…", () => { … });
+```
+
+Create the client with `createTestDb()` from `tests/helpers/`, never `createDb(url ?? "")`:
+Vitest still runs a skipped block's body, and an empty address throws there.
+
+They read `DATABASE_URL` from the package's own `.env` (`packages/db/.env`, `apps/api/.env`).
+Each test makes its own throwaway user and deletes it at the end, which removes everything that
+user owns. The Phase 1 check re-seeds the demo users.
+
+Login tests run twice: once with Better Auth's in-memory database (no Postgres needed, so they
+run everywhere), and once against Postgres to check the real tables.
+
+## CI
+
+GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and every push to `main`:
+
+1. `pnpm install --frozen-lockfile` and `pnpm format:check`
+2. A Postgres 16 service, with `pnpm --filter @fincanvas/db db:deploy` applying the migrations
+3. `pnpm turbo run lint typecheck test build`
+
+Turborepo only passes environment variables to a task if `turbo.json` lists them, so `test`
+lists `DATABASE_URL` and `DIRECT_DATABASE_URL` under `passThroughEnv`. A new variable that tests
+need must be added there too.
+
+## Not yet
+
+End-to-end tests in a real browser (Playwright), and the AI evaluation set, come in Phase 12.
