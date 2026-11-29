@@ -104,6 +104,7 @@ packages/
   agent/      The Agentaus client (chat, chatStream, extract). Server only.
   config/     Shared TypeScript and ESLint settings
   db/         Prisma schema, migrations and the database client. Server only.
+  engine/     The agent loop: system prompt, Space context, tools. Server only.
   shared/     Types, Zod schemas and helpers used by web and api
 scripts/
   agentaus-check/     One-off check that the Agentaus key, plain calls and tool calls work

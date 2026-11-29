@@ -1,0 +1,125 @@
+# Codebase map
+
+## Who may import whom
+
+Arrows point at what a package may import. Lint rules enforce the two that matter most for
+security: the web app can never import server code, and the Agentaus client can never reach the
+database.
+
+```mermaid
+flowchart TD
+  web[apps/web] --> shared[packages/shared]
+  api[apps/api] --> engine[packages/engine]
+  api --> db[packages/db]
+  api --> agent[packages/agent]
+  api --> shared
+  engine --> agent
+  engine --> db
+  engine --> shared
+  db --> shared
+  agent --> shared
+```
+
+| Package           | Imports         | Never imports                                                    | Enforced by                           |
+| ----------------- | --------------- | ---------------------------------------------------------------- | ------------------------------------- |
+| `apps/web`        | `shared`        | `db`, `agent` (no keys, no database in the browser)              | `packages/config/eslint/next.js`      |
+| `packages/agent`  | `shared`        | anything else, so it can be used by the API and the worker alike | `packages/agent/eslint.config.js`     |
+| `packages/shared` | nothing of ours | anything server-only (it runs in the browser too)                | its `tsconfig.json` has no Node types |
+
+## apps/api: the server
+
+Express 5. The only process that holds secrets.
+
+| File                   | What it's for                                                                                                                                                                                 |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/server.ts`        | Starts the process: reads settings, creates the one database client and login, listens, shuts down cleanly                                                                                    |
+| `src/app.ts`           | Builds the Express app without starting it (so tests can run it on a random port). The order matters: login routes first, then `express.json()`, then routes, then the 404 and error handlers |
+| `src/env.ts`           | Reads and checks every environment variable once, at start-up, with Zod. A bad value stops the server with a clear message                                                                    |
+| `src/auth.ts`          | All login settings (Better Auth): passwords, sessions, cookies, origin check                                                                                                                  |
+| `src/require-user.ts`  | `requireUser` (the guard for protected routes) and `signedInUser` (who passed it)                                                                                                             |
+| `src/agentaus.ts`      | Builds the API's one Agentaus client from its settings                                                                                                                                        |
+| `src/routes/health.ts` | `GET /api/health`                                                                                                                                                                             |
+| `src/routes/me.ts`     | `GET /api/me`: the signed-in user and their Spaces. The first route that enforces "only your own Spaces"                                                                                      |
+| `src/dev/hello.ts`     | `GET /api/dev/hello`: the Phase 0 streaming test, development only                                                                                                                            |
+| `tests/helpers/api.ts` | `startApi`, a cookie-keeping test `browser`, test login settings, `createTestDb`                                                                                                              |
+
+## apps/web: the pages
+
+Next.js 16 (App Router). Talks only to the API, over the same address.
+
+| File                                | What it's for                                                                        |
+| ----------------------------------- | ------------------------------------------------------------------------------------ |
+| `app/layout.tsx`, `app/globals.css` | The page shell and placeholder styles (the real design comes in Phase 6)             |
+| `app/page.tsx`                      | Home: API status and the account panel                                               |
+| `app/api-status.tsx`                | "API: connected", from `GET /api/health`                                             |
+| `app/account-panel.tsx`             | Who's signed in and their Spaces, from `GET /api/me`; Sign out                       |
+| `app/sign-in/`, `app/sign-up/`      | The login pages. `page.tsx` is the page, `*-form.tsx` the interactive form           |
+| `lib/auth-client.ts`                | Better Auth's browser client, and `friendlyAuthError` (error codes in plain English) |
+| `app/dev/hello/`                    | The hidden streaming test page                                                       |
+
+## packages/shared: used by the browser and the server
+
+No Node-only code. Every shape both sides read lives here as a Zod schema.
+
+| File                                | What it's for                                                                                                       |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `src/money.ts`                      | **All money maths**: cents, GST (one-eleventh, ATO rounding), multiplying by quantities, parsing and formatting AUD |
+| `src/me.ts`                         | The shape of `GET /api/me`                                                                                          |
+| `src/auth.ts`                       | Password length rules (the API and the sign-up form both use them)                                                  |
+| `src/health.ts`, `src/dev-hello.ts` | Shapes for the health check and the streaming test                                                                  |
+| `src/sse.ts`                        | Reading and writing server-sent events (streaming)                                                                  |
+
+## packages/db: the database
+
+| Path                   | What it's for                                                                                                             |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `prisma/schema.prisma` | Every table and column, with comments saying what each is for                                                             |
+| `prisma/migrations/`   | One folder per change, applied in order. Raw SQL rules sit at the end of the migration that made the table                |
+| `prisma.config.ts`     | Where Prisma finds the schema and the database (direct connection for migrations)                                         |
+| `src/client.ts`        | `createDb(url)` (Prisma through the `pg` driver) and `checkDatabase`                                                      |
+| `src/generated/`       | The Prisma client, rebuilt by `prisma generate`. Not committed                                                            |
+| `seed/`                | The demo users. `maya.ts` and `arjun.ts` describe them in plain data, `write.ts` turns that into rows, `index.ts` runs it |
+| `tests/schema/`        | One file per schema step: proves each rule Postgres enforces                                                              |
+| `tests/seed/`          | Proves the demo data tells its stories, and the Phase 1 check                                                             |
+
+## packages/agent: the Agentaus client (owner: Manan)
+
+Every call to Agentaus goes through here, with retries, a timeout, the out-of-credits alert and
+cost tracking.
+
+| File                             | What it's for                                           |
+| -------------------------------- | ------------------------------------------------------- |
+| `src/client.ts`                  | `createAgentausClient`: `chat`, `chatStream`, `extract` |
+| `src/stream.ts`                  | Turns Agentaus's stream into text pieces and tool calls |
+| `src/extract.ts`                 | Structured answers checked against a Zod schema         |
+| `src/errors.ts`                  | `AgentausError`, with a code for each kind of failure   |
+| `src/cost.ts`                    | `costMicroAud`: what a call cost, in micro-dollars      |
+| `src/types.ts`, `src/schemas.ts` | Message, tool and response types                        |
+
+## packages/engine: the agent loop
+
+The loop that turns a prompt into tool calls and an answer. Server only; uses `packages/agent` to
+talk to Agentaus and `packages/db` for data. Built up through Phase 2.
+
+| File                   | What it's for                                                                        |
+| ---------------------- | ------------------------------------------------------------------------------------ |
+| `src/dates.ts`         | `todayIn(timeZone)`: today's date and label where the user is, not on the UTC server |
+| `src/space-context.ts` | `loadSpaceContext`: ownership check, then the Space, categories, links and memories  |
+| `src/system-prompt.ts` | `SYSTEM_RULES`, `PROMPT_VERSION`, `asData` and `buildSystemMessage`                  |
+| `src/index.ts`         | What other packages may import                                                       |
+| `tests/`               | Dates, prompt contents and injection, and (with Postgres) who may load which Space   |
+
+## packages/config: shared settings
+
+TypeScript settings (`tsconfig/`) and ESLint settings (`eslint/`) every package extends.
+
+## Outside the packages
+
+| Path                       | What it's for                                                                                               |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `infra/caddy/Caddyfile`    | Local reverse proxy on :8080: `/api/*` to the API, everything else to the web app                           |
+| `docker-compose.yml`       | Caddy, and a local Postgres for offline work                                                                |
+| `.github/workflows/ci.yml` | CI: format check, a Postgres service, migrations, then lint, typecheck, test, build                         |
+| `turbo.json`               | Task order and caching. `generate` runs before typecheck, test and build. Lists the variables tests may see |
+| `pnpm-workspace.yaml`      | The packages, the one version list (catalog), and which install scripts may run                             |
+| `scripts/`                 | One-off checks against the real Agentaus (owner: Manan)                                                     |
