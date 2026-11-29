@@ -3,18 +3,29 @@
 .env.*
 !.env.example
 
-# Node / Next.js
+# Dependencies
 node_modules/
+.pnpm-store/
+
+# Build output and caches
 .next/
 dist/
 build/
+.turbo/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
 
 # Python
 __pycache__/
 .venv/
 venv/
 
+# Logs
+*.log
+
 # OS and editors
 .DS_Store
+Thumbs.db
 .vscode/
 .idea/

@@ -14,15 +14,15 @@ Business owners and individuals both need to know where their money goes, but fi
 
 Everything is done by prompt, in plain English.
 
-| Feature | Example prompt |
-| --- | --- |
-| Charts and insights | "Show my sales growth this year." |
-| Ask anything | "Who are my best clients, and why was October slow?" |
-| Create and send documents | "Invoice Café Rio $450 for catering, due in 14 days, and send it." |
-| Automations | "Every Monday, remind clients who are more than 7 days overdue." |
-| Goals and budgets | "Set a $600 grocery budget and warn me when I hit 80%." |
-| Folders and search | "Move all 2025 quotes to Archive." |
-| Memory | Each Space remembers its clients, prices and rules, so nobody explains things twice. |
+| Feature                   | Example prompt                                                                       |
+| ------------------------- | ------------------------------------------------------------------------------------ |
+| Charts and insights       | "Show my sales growth this year."                                                    |
+| Ask anything              | "Who are my best clients, and why was October slow?"                                 |
+| Create and send documents | "Invoice Café Rio $450 for catering, due in 14 days, and send it."                   |
+| Automations               | "Every Monday, remind clients who are more than 7 days overdue."                     |
+| Goals and budgets         | "Set a $600 grocery budget and warn me when I hit 80%."                              |
+| Folders and search        | "Move all 2025 quotes to Archive."                                                   |
+| Memory                    | Each Space remembers its clients, prices and rules, so nobody explains things twice. |
 
 ## What makes it different
 
@@ -43,26 +43,70 @@ Everything is done by prompt, in plain English.
 
 ## Roadmap
 
-| Milestone | Scope |
-| --- | --- |
-| 1. Foundations | Repo, CI, database schema, money and GST helpers, demo seed data |
-| 2. Agent core | Agentaus client, agent loop with tool calling, live feed |
-| 3. Spaces and inputs | Spaces, templates, linked Spaces, typed entries, receipt reading |
-| 4. Canvas and documents | Boards, chart recipes, invoices following ATO tax invoice rules, folders and search |
-| 5. Memory and automations | Per-Space memory, goals, tasks, scheduled automations, security, evaluation set |
+| Milestone                 | Scope                                                                               |
+| ------------------------- | ----------------------------------------------------------------------------------- |
+| 1. Foundations            | Repo, CI, database schema, money and GST helpers, demo seed data                    |
+| 2. Agent core             | Agentaus client, agent loop with tool calling, live feed                            |
+| 3. Spaces and inputs      | Spaces, templates, linked Spaces, typed entries, receipt reading                    |
+| 4. Canvas and documents   | Boards, chart recipes, invoices following ATO tax invoice rules, folders and search |
+| 5. Memory and automations | Per-Space memory, goals, tasks, scheduled automations, security, evaluation set     |
 
 Later: payments, bank feeds, cash-flow forecasting, BAS summaries, voice prompts, mobile app, shared Spaces.
 
 ## Getting started
 
-The API key is never committed. Copy `.env.example` to `.env` and add your own Agentaus key:
+### What you need
+
+- **Node.js 24 or 26** (LTS). `.node-version` pins 26 for CI.
+- **pnpm 12**: `npm install -g pnpm@12` (pnpm then uses the exact version in `package.json`).
+- **Docker Desktop**, for Postgres and Caddy.
+
+### First run
+
+```bash
+pnpm install                         # install everything
+cp apps/api/.env.example apps/api/.env   # then put your Agentaus key in apps/api/.env
+pnpm services:up                     # start Postgres and Caddy in Docker
+pnpm dev                             # start the web app (3000) and API (4000)
+```
+
+Then open **http://localhost:8080** (Caddy). Always use this address, not 3000 or 4000:
+Caddy sends `/api/*` to the API and everything else to the web app, like production.
+
+- `http://localhost:8080` shows "API: connected" when the web app can reach the API.
+- `http://localhost:8080/dev/hello` is a hidden test page: it streams a reply from Agentaus
+  through the API. Each click spends a little Agentaus credit.
+
+The API key is never committed: `.env` files are in `.gitignore`. Only the API gets secrets.
+The web app never sees them.
+
+### Everyday commands
+
+| Command              | What it does                                       |
+| -------------------- | -------------------------------------------------- |
+| `pnpm dev`           | Run the web app and API with hot reload            |
+| `pnpm check`         | Lint, typecheck and test everything (what CI runs) |
+| `pnpm build`         | Production builds                                  |
+| `pnpm format`        | Format every file with Prettier                    |
+| `pnpm services:down` | Stop Postgres and Caddy (data is kept)             |
+
+### Repo layout
 
 ```
-AGENTAUS_API_KEY=your-key-here
-AGENTAUS_BASE_URL=https://your-agentaus-host
+apps/
+  web/        Next.js app: the canvas and pages. Calls only the API.
+  api/        Express API: the agent loop, tools and all Agentaus calls.
+packages/
+  config/     Shared TypeScript and ESLint settings
+  shared/     Types, Zod schemas and helpers used by web and api
+scripts/
+  agentaus-check/   One-off check that the Agentaus key, plain calls and tool calls work
+infra/
+  caddy/      Local reverse proxy config
 ```
 
-Setup instructions will be added as the code lands.
+More packages (`db`, `agent`, `documents`) and the `worker` app arrive with the phases that need them.
+`scripts/agentaus-check` reads the root `.env` (copy the root `.env.example`).
 
 ## Team
 

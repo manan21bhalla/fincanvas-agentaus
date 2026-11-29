@@ -1,0 +1,54 @@
+packages:
+  - apps/*
+  - packages/*
+  - scripts/*
+
+# Dependencies may only run install scripts if they are listed here (pnpm blocks the rest).
+# This stops a compromised package from running code on our machines during install.
+allowBuilds:
+  # tsx, tsdown and Vite need esbuild's native binary.
+  esbuild: true
+
+# One version of each shared tool for the whole repo.
+# A package asks for it with "catalog:" instead of a version number,
+# so web, api and the packages can never drift onto different versions.
+catalog:
+  # Language and runtime types
+  typescript: 6.0.3
+  "@types/node": ^24.19.4
+
+  # Validation (used by every app and package)
+  zod: ^4.6.7
+
+  # Testing
+  vitest: ^5.1.2
+
+  # Linting and formatting
+  eslint: ^10.16.0
+  "@eslint/js": ^10.0.1
+  typescript-eslint: ^8.74.0
+  globals: ^17.14.0
+  prettier: ^3.10.1
+
+  # Monorepo
+  turbo: ^2.11.13
+
+  # API server
+  express: ^5.3.0
+  "@types/express": ^5.0.6
+  tsx: ^4.23.15
+  tsdown: ^0.23.7
+
+  # Web app
+  next: 16.4.6
+  eslint-config-next: 16.4.6
+  react: ^19.3.1
+  react-dom: ^19.3.1
+  "@types/react": ^19.3.3
+  "@types/react-dom": ^19.3.0
+
+# Other things a dependency may do. tsdown offers to install AI "agent skills" into the repo:
+# not needed, so denied.
+permissions:
+  tsdown:
+    skills: false

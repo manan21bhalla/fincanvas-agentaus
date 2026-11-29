@@ -1,0 +1,24 @@
+{
+  "name": "@fincanvas/shared",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Types, Zod schemas and pure helpers shared by the web app, the API and the worker",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@fincanvas/config": "workspace:*",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -1,0 +1,45 @@
+# Local services for development: Postgres and Caddy.
+# The web app and API run on your machine with `pnpm dev`; Caddy puts them on one address,
+# http://localhost:8080, exactly like production: /api/* goes to the API, everything else to Next.js.
+#
+#   pnpm services:up     start (in the background)
+#   pnpm services:down   stop (your data is kept)
+#   docker compose down -v   stop and delete the database data
+
+name: fincanvas
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: fincanvas
+      POSTGRES_PASSWORD: fincanvas # local development only
+      POSTGRES_DB: fincanvas
+    ports:
+      # Only reachable from this computer, not the network.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # Postgres 18 images keep data under /var/lib/postgresql (not .../data as before).
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fincanvas -d fincanvas"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    extra_hosts:
+      # Lets Caddy reach `pnpm dev` on your machine (needed on Linux; built in on Windows and macOS).
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  postgres-data:
+  caddy-data:

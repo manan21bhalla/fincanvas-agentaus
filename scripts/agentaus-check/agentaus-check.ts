@@ -95,7 +95,11 @@ const tools = [
 function runGetTime(argsJson: string): string {
   const args = JSON.parse(argsJson) as { time_zone?: string };
   const timeZone = args.time_zone ?? "Australia/Sydney";
-  const now = new Date().toLocaleString("en-AU", { timeZone, dateStyle: "full", timeStyle: "long" });
+  const now = new Date().toLocaleString("en-AU", {
+    timeZone,
+    dateStyle: "full",
+    timeStyle: "long",
+  });
   return JSON.stringify({ time_zone: timeZone, now });
 }
 
@@ -131,7 +135,11 @@ async function testToolRoundTrip(): Promise<void> {
   messages.push(choice.message);
   for (const call of calls) {
     console.log(`  Tool requested: ${call.function.name}(${call.function.arguments})`);
-    messages.push({ role: "tool", tool_call_id: call.id, content: runGetTime(call.function.arguments) });
+    messages.push({
+      role: "tool",
+      tool_call_id: call.id,
+      content: runGetTime(call.function.arguments),
+    });
   }
 
   start = Date.now();
@@ -142,7 +150,9 @@ async function testToolRoundTrip(): Promise<void> {
 
 async function main(): Promise<void> {
   if (!API_KEY) {
-    console.error("AGENTAUS_API_KEY is not set. Copy .env.example to .env in the repo root and add your key.");
+    console.error(
+      "AGENTAUS_API_KEY is not set. Copy .env.example to .env in the repo root and add your key.",
+    );
     process.exit(1);
   }
   console.log(`Checking Agentaus at ${ENDPOINT}`);

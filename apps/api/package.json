@@ -1,0 +1,30 @@
+{
+  "name": "@fincanvas/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "FinCanvas API server (Express). The only place that talks to Agentaus and the database.",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env src/server.ts",
+    "build": "tsdown",
+    "start": "node --env-file-if-exists=.env dist/server.mjs",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fincanvas/shared": "workspace:*",
+    "express": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@fincanvas/config": "workspace:*",
+    "@types/express": "catalog:",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "tsdown": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

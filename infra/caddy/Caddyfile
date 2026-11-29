@@ -1,0 +1,24 @@
+# Local development proxy: one address for the whole app, like production.
+#   http://localhost:8080/api/*  →  Express API   (pnpm dev, port 4000)
+#   http://localhost:8080/*      →  Next.js web   (pnpm dev, port 3000)
+# Same origin means no CORS, and login cookies behave exactly as they will in production.
+
+{
+	# Plain HTTP locally; no certificates needed.
+	auto_https off
+	admin off
+}
+
+:8080 {
+	handle /api/* {
+		reverse_proxy host.docker.internal:4000 {
+			# Send streamed bytes (the live feed) straight through, never buffer them.
+			flush_interval -1
+		}
+	}
+
+	handle {
+		# Also proxies Next.js hot reload (WebSocket) automatically.
+		reverse_proxy host.docker.internal:3000
+	}
+}
