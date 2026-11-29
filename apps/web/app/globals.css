@@ -79,3 +79,38 @@ button:disabled {
 .account ul {
   padding-left: 1.25rem;
 }
+
+/* Agent test page (step 2.6) */
+textarea,
+select {
+  font: inherit;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 0.375rem;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.chip {
+  font-size: 0.875rem;
+  padding: 0.25rem 0.75rem;
+}
+
+.steps li {
+  margin-bottom: 0.25rem;
+}
+
+.card {
+  padding: 0.75rem 1rem;
+  margin-bottom: 0.75rem;
+  border: 2px solid #d97706;
+  border-radius: 0.5rem;
+}
+
+.card p {
+  margin: 0 0 0.5rem;
+}

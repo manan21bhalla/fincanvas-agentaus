@@ -10,12 +10,14 @@
     "start": "node --env-file-if-exists=.env dist/server.mjs",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "phase-2-gate": "tsx --env-file-if-exists=.env scripts/phase-2-gate.ts"
   },
   "dependencies": {
     "@better-auth/prisma-adapter": "catalog:",
     "@fincanvas/agent": "workspace:*",
     "@fincanvas/db": "workspace:*",
+    "@fincanvas/engine": "workspace:*",
     "@fincanvas/shared": "workspace:*",
     "better-auth": "catalog:",
     "express": "catalog:",

@@ -24,7 +24,7 @@ demo data (`seed/`). Only the API and the worker may import it; a lint rule stop
 | Core                | `users`, `spaces`, `space_links`, `categories`, `contacts`, `entries`, `audit_log`                                        |
 | Documents           | `documents`, `document_lines`, `folders`                                                                                  |
 | Canvas and planning | `boards`, `cards`, `chart_recipes`, `chart_recipe_spaces`, `chart_snapshots`, `goals`, `tasks`, `automations`, `memories` |
-| AI records          | `agent_runs`, `run_steps`, `messages`                                                                                     |
+| AI records          | `agent_runs`, `run_steps`, `messages`, `pending_actions`                                                                  |
 | Login               | `sessions`, `accounts`, `verifications` (see [Login](auth.md))                                                            |
 
 Every table and column has a comment in `schema.prisma` explaining what it's for.
@@ -54,6 +54,21 @@ that creates the table. Prisma leaves them alone afterwards. Postgres refuses, f
 - **any edit to `audit_log`**: rows can be added, and removed with their Space, never changed.
 
 Every foreign key has an index, and a test fails if a new one doesn't.
+
+### AI records
+
+- `agent_runs`: one per prompt. Status, the prompt, `prompt_version` (the system prompt it used),
+  `input_tokens`, `cached_input_tokens` (the part served from Agentaus's cache, $0 today),
+  `output_tokens`, and `cost_micro_aud` (1,000,000 = $1.00), all added up over the run's calls.
+- `run_steps`: each step, numbered from 0, with its label, tool, input, output and `data_refs`
+  (`[{ "table": "entries", "ids": [...] }]`, the rows behind it).
+- `messages`: each Space's chat, the prompt and answer of each run.
+- `pending_actions`: a risky tool call waiting for the user's yes (step 2.5). The tool, the AI's
+  exact arguments, the card's text (`title`), `status` (`pending`, `approved`, `rejected`,
+  `failed`), who decided and when, and the tool's result once approved.
+
+See [the agent loop](internals/agent-loop.md#the-loop-step-24) and
+[the approval gate](internals/agent-loop.md#the-approval-gate-step-25) for how they're written.
 
 ## Changing the schema
 

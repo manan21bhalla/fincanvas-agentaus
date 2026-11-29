@@ -51,11 +51,13 @@ model User {
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  spaces    Space[]
-  auditLog  AuditLog[]
-  agentRuns AgentRun[]
-  sessions  Session[]
-  accounts  Account[]
+  spaces         Space[]
+  auditLog       AuditLog[]
+  agentRuns      AgentRun[]
+  /// Approvals this person decided.
+  decidedActions PendingAction[]
+  sessions       Session[]
+  accounts       Account[]
 
   @@map("users")
 }
@@ -94,27 +96,28 @@ model Space {
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
 
-  owner         User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  owner          User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   /// Spaces this Space may read (an Overview links to the Spaces it combines).
-  linksOut      SpaceLink[]        @relation("LinkFrom")
+  linksOut       SpaceLink[]        @relation("LinkFrom")
   /// Spaces that may read this one.
-  linksIn       SpaceLink[]        @relation("LinkTo")
-  categories    Category[]
-  contacts      Contact[]
-  entries       Entry[]
-  auditLog      AuditLog[]
-  documents     Document[]
-  folders       Folder[]
-  boards        Board[]
-  chartRecipes  ChartRecipe[]
+  linksIn        SpaceLink[]        @relation("LinkTo")
+  categories     Category[]
+  contacts       Contact[]
+  entries        Entry[]
+  auditLog       AuditLog[]
+  documents      Document[]
+  folders        Folder[]
+  boards         Board[]
+  chartRecipes   ChartRecipe[]
   /// Chart recipes (in this or another Space) that read this Space.
-  readByRecipes ChartRecipeSpace[]
-  goals         Goal[]
-  tasks         Task[]
-  automations   Automation[]
-  memories      Memory[]
-  agentRuns     AgentRun[]
-  messages      Message[]
+  readByRecipes  ChartRecipeSpace[]
+  goals          Goal[]
+  tasks          Task[]
+  automations    Automation[]
+  memories       Memory[]
+  agentRuns      AgentRun[]
+  messages       Message[]
+  pendingActions PendingAction[]
 
   // A user's Spaces.
   @@index([ownerId])
@@ -769,38 +772,45 @@ enum MemoryKind {
 /// One prompt and everything the AI did for it. The live feed (Phase 3) shows its steps,
 /// and every figure the AI shows can be traced through them to the rows it came from.
 model AgentRun {
-  id           String     @id @default(uuid(7)) @db.Uuid
-  spaceId      String     @map("space_id") @db.Uuid
+  id                String     @id @default(uuid(7)) @db.Uuid
+  spaceId           String     @map("space_id") @db.Uuid
   /// The person who asked. Null for runs an automation started.
-  userId       String?    @map("user_id") @db.Uuid
-  trigger      RunTrigger
+  userId            String?    @map("user_id") @db.Uuid
+  trigger           RunTrigger
   /// The automation that started it, when trigger is "automation".
-  automationId String?    @map("automation_id") @db.Uuid
-  prompt       String
-  status       RunStatus  @default(running)
-  startedAt    DateTime   @default(now()) @map("started_at") @db.Timestamptz(3)
-  finishedAt   DateTime?  @map("finished_at") @db.Timestamptz(3)
-  /// Token counts from Agentaus. Reasoning tokens are counted as output.
-  inputTokens  Int        @default(0) @map("input_tokens")
-  outputTokens Int        @default(0) @map("output_tokens")
+  automationId      String?    @map("automation_id") @db.Uuid
+  prompt            String
+  status            RunStatus  @default(running)
+  startedAt         DateTime   @default(now()) @map("started_at") @db.Timestamptz(3)
+  finishedAt        DateTime?  @map("finished_at") @db.Timestamptz(3)
+  /// Token counts from Agentaus, added up over every call in the run. Reasoning tokens are
+  /// counted as output.
+  inputTokens       Int        @default(0) @map("input_tokens")
+  /// The part of inputTokens Agentaus served from its cache (priced lower, $0 today).
+  cachedInputTokens Int        @default(0) @map("cached_input_tokens")
+  outputTokens      Int        @default(0) @map("output_tokens")
+  /// PROMPT_VERSION from @fincanvas/engine when the run started, so a change in answers can be
+  /// traced to a change in the system prompt. Null for runs made before it was recorded.
+  promptVersion     Int?       @map("prompt_version")
   /// What the run cost, in micro-dollars (1,000,000 = AUD $1.00): one call costs a fraction
   /// of a cent, so cents are too coarse. Calculated by costMicroAud in @fincanvas/agent.
-  costMicroAud Int        @default(0) @map("cost_micro_aud")
+  costMicroAud      Int        @default(0) @map("cost_micro_aud")
   /// What went wrong, in plain English, when status is "failed".
-  error        String?
-  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  error             String?
+  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  space      Space       @relation(fields: [spaceId], references: [id], onDelete: Cascade)
-  user       User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
-  automation Automation? @relation(fields: [automationId], references: [id], onDelete: SetNull)
-  steps      RunStep[]
-  messages   Message[]
-  entries    Entry[]
-  documents  Document[]
-  tasks      Task[]
-  memories   Memory[]
-  auditLog   AuditLog[]
+  space          Space           @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  user           User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  automation     Automation?     @relation(fields: [automationId], references: [id], onDelete: SetNull)
+  steps          RunStep[]
+  messages       Message[]
+  entries        Entry[]
+  documents      Document[]
+  tasks          Task[]
+  memories       Memory[]
+  auditLog       AuditLog[]
+  pendingActions PendingAction[]
 
   // A Space's run history, newest first, and an automation's runs.
   @@index([spaceId, startedAt])
@@ -891,6 +901,52 @@ enum MessageRole {
   @@map("message_role")
 }
 
+/// A risky tool call the AI made that waits for the user to say yes (step 2.5): deleting,
+/// sending, scheduling. Nothing happens until the user approves it; then our code runs the tool
+/// with the same arguments, checked again, and records the result here and as a run step.
+model PendingAction {
+  id          String              @id @default(uuid(7)) @db.Uuid
+  spaceId     String              @map("space_id") @db.Uuid
+  /// The run whose AI asked for it.
+  agentRunId  String              @map("agent_run_id") @db.Uuid
+  toolName    String              @map("tool_name")
+  /// The AI's arguments, exactly as sent. Checked again before the tool runs.
+  input       Json
+  /// What the approval card asks, written by our code: "Delete Groceries, $45.00 on 30 Nov 2026".
+  title       String
+  status      PendingActionStatus @default(pending)
+  /// What the tool returned once approved, or { "error": ... } if it failed then.
+  result      Json?
+  decidedAt   DateTime?           @map("decided_at") @db.Timestamptz(3)
+  /// Who approved or rejected it.
+  decidedById String?             @map("decided_by_id") @db.Uuid
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  space     Space    @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  agentRun  AgentRun @relation(fields: [agentRunId], references: [id], onDelete: Cascade)
+  decidedBy User?    @relation(fields: [decidedById], references: [id], onDelete: SetNull)
+
+  // "What's waiting in this Space?" (the approval cards), and a run's actions.
+  @@index([spaceId, status])
+  @@index([agentRunId])
+  @@index([decidedById])
+  @@map("pending_actions")
+}
+
+enum PendingActionStatus {
+  /// Waiting for the user.
+  pending
+  /// The user said yes and the tool ran.
+  approved
+  /// The user said no. Nothing happened.
+  rejected
+  /// The user said yes but the tool failed (for example the entry was already gone).
+  failed
+
+  @@map("pending_action_status")
+}
+
 // ---------------------------------------------------------------------------
 // Login (Better Auth, step 0.10)
 // ---------------------------------------------------------------------------
@@ -953,4 +1009,3 @@ model Verification {
   @@index([identifier])
   @@map("verifications")
 }
-

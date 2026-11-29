@@ -59,3 +59,26 @@ Step-by-step ways to add common things, following how the codebase already does 
    [docs/database.md](../database.md#demo-data). Later phases test against these numbers, so
    change them deliberately.
 3. `pnpm db:seed` and `pnpm check`.
+
+## A new AI tool
+
+1. Create `packages/engine/src/tools/<name>.ts` with `defineTool({ name, description, input, run })`.
+   Copy the shape of `query-entries.ts` or `categories.ts`.
+2. **`input` is a `z.strictObject`**, with `.describe()` on any field whose meaning isn't obvious.
+   Reuse `isoDate`, `amountField` (text to cents) and `nameField` from `fields.ts`. The JSON schema
+   the AI sees is made from it.
+3. **The description is one line.** Every tool schema is resent on every call, so keep both short.
+4. In `run(ctx, input)`: **filter every query by `ctx.spaceId`** and leave out deleted rows. Do all
+   maths with the money helpers. Throw `ToolInputError` with a message that tells the AI how to fix
+   the call (list the valid choices).
+5. Return `{ data, refs }`: small data with amounts already formatted (`formatAud`), and the ids of
+   the rows behind any figure in `refs`.
+6. **If it changes data**, do the change and `writeAudit` in one `ctx.db.$transaction`.
+   Set `risk`: `"safe"` for reading, drafting and filing; `"needs_approval"` for sending, deleting
+   and scheduling. A needs-approval tool also needs `confirm(ctx, input)`: check the call could
+   run (throw `ToolInputError` if not) and return the approval card's text.
+7. Add it to `PHASE_2_TOOLS` (or the list for its phase) in `tools/index.ts`, and to the name list
+   test in `tests/tools/tool.test.ts`.
+8. Test it in `tests/tools/` against Postgres: the result, its `refs`, the audit row, another
+   user's Space, and each error message.
+9. Add it to the tool table in [agent-loop.md](agent-loop.md).

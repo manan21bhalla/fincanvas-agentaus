@@ -94,6 +94,32 @@ The web app never sees them.
 | `pnpm format`        | Format every file with Prettier                    |
 | `pnpm services:down` | Stop Postgres and Caddy (data is kept)             |
 
+### Trying the AI agent
+
+With the demo data seeded (`pnpm db:seed`) and your key in `apps/api/.env`:
+
+**In the browser:** `pnpm dev`, open **http://localhost:8080/sign-in**, sign in as
+`maya@demo.fincanvas.invalid` / `maya-demo-password`, then go to **http://localhost:8080/dev/agent**.
+Pick a Space, click one of the example prompts (or type your own) and press **Run**: the steps,
+any approval card, the answer, and the tokens and cost appear as they happen.
+
+**The Phase 2 gate:** with `pnpm dev` running, `pnpm --filter @fincanvas/api phase-2-gate` runs the
+gate's two prompts through the test page's route and checks every figure against the database.
+
+**From the terminal:**
+
+```bash
+pnpm --filter @fincanvas/engine try-agent                  # Phase 2 gate prompts + approval card, PASS/FAIL
+pnpm --filter @fincanvas/engine try-agent -- "What did I spend on ingredients each week in November?"
+pnpm --filter @fincanvas/engine try-prompt                 # the system prompt alone, no tools
+```
+
+`try-agent` runs the real agent loop: it prints each step as it's saved ("Pulling income for
+November 2026"), any approval card ("Delete Groceries, $45.00 on 30 Nov 2026?"), the answer as it
+streams, the tokens and the cost (about 0.3 to 0.8 cents a question), and saves the run like a real
+one. Risky actions such as deleting never happen until the user approves the card. See [the agent loop](docs/internals/agent-loop.md) for how it
+works and what each tool does.
+
 ### Repo layout
 
 ```

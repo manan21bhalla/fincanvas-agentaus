@@ -30,32 +30,35 @@ flowchart TD
 
 Express 5. The only process that holds secrets.
 
-| File                   | What it's for                                                                                                                                                                                 |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/server.ts`        | Starts the process: reads settings, creates the one database client and login, listens, shuts down cleanly                                                                                    |
-| `src/app.ts`           | Builds the Express app without starting it (so tests can run it on a random port). The order matters: login routes first, then `express.json()`, then routes, then the 404 and error handlers |
-| `src/env.ts`           | Reads and checks every environment variable once, at start-up, with Zod. A bad value stops the server with a clear message                                                                    |
-| `src/auth.ts`          | All login settings (Better Auth): passwords, sessions, cookies, origin check                                                                                                                  |
-| `src/require-user.ts`  | `requireUser` (the guard for protected routes) and `signedInUser` (who passed it)                                                                                                             |
-| `src/agentaus.ts`      | Builds the API's one Agentaus client from its settings                                                                                                                                        |
-| `src/routes/health.ts` | `GET /api/health`                                                                                                                                                                             |
-| `src/routes/me.ts`     | `GET /api/me`: the signed-in user and their Spaces. The first route that enforces "only your own Spaces"                                                                                      |
-| `src/dev/hello.ts`     | `GET /api/dev/hello`: the Phase 0 streaming test, development only                                                                                                                            |
-| `tests/helpers/api.ts` | `startApi`, a cookie-keeping test `browser`, test login settings, `createTestDb`                                                                                                              |
+| File                      | What it's for                                                                                                                                                                                 |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/server.ts`           | Starts the process: reads settings, creates the one database client and login, listens, shuts down cleanly                                                                                    |
+| `src/app.ts`              | Builds the Express app without starting it (so tests can run it on a random port). The order matters: login routes first, then `express.json()`, then routes, then the 404 and error handlers |
+| `src/env.ts`              | Reads and checks every environment variable once, at start-up, with Zod. A bad value stops the server with a clear message                                                                    |
+| `src/auth.ts`             | All login settings (Better Auth): passwords, sessions, cookies, origin check                                                                                                                  |
+| `src/require-user.ts`     | `requireUser` (the guard for protected routes) and `signedInUser` (who passed it)                                                                                                             |
+| `src/agentaus.ts`         | Builds the API's one Agentaus client from its settings                                                                                                                                        |
+| `src/routes/health.ts`    | `GET /api/health`                                                                                                                                                                             |
+| `src/routes/me.ts`        | `GET /api/me`: the signed-in user and their Spaces. The first route that enforces "only your own Spaces"                                                                                      |
+| `src/dev/hello.ts`        | `GET /api/dev/hello`: the Phase 0 streaming test, development only                                                                                                                            |
+| `src/dev/agent.ts`        | `POST /api/dev/agent` (runs the agent loop, streams its events), `GET`/`POST /api/dev/actions` (approval cards). Signed in, development only                                                  |
+| `scripts/phase-2-gate.ts` | The Phase 2 gate (step 2.7): signs in as Maya, runs the gate prompts through `/api/dev/agent`, checks them against the database                                                               |
+| `tests/helpers/api.ts`    | `startApi`, a cookie-keeping test `browser`, test login settings, `createTestDb`                                                                                                              |
 
 ## apps/web: the pages
 
 Next.js 16 (App Router). Talks only to the API, over the same address.
 
-| File                                | What it's for                                                                        |
-| ----------------------------------- | ------------------------------------------------------------------------------------ |
-| `app/layout.tsx`, `app/globals.css` | The page shell and placeholder styles (the real design comes in Phase 6)             |
-| `app/page.tsx`                      | Home: API status and the account panel                                               |
-| `app/api-status.tsx`                | "API: connected", from `GET /api/health`                                             |
-| `app/account-panel.tsx`             | Who's signed in and their Spaces, from `GET /api/me`; Sign out                       |
-| `app/sign-in/`, `app/sign-up/`      | The login pages. `page.tsx` is the page, `*-form.tsx` the interactive form           |
-| `lib/auth-client.ts`                | Better Auth's browser client, and `friendlyAuthError` (error codes in plain English) |
-| `app/dev/hello/`                    | The hidden streaming test page                                                       |
+| File                                | What it's for                                                                                  |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `app/layout.tsx`, `app/globals.css` | The page shell and placeholder styles (the real design comes in Phase 6)                       |
+| `app/page.tsx`                      | Home: API status and the account panel                                                         |
+| `app/api-status.tsx`                | "API: connected", from `GET /api/health`                                                       |
+| `app/account-panel.tsx`             | Who's signed in and their Spaces, from `GET /api/me`; Sign out                                 |
+| `app/sign-in/`, `app/sign-up/`      | The login pages. `page.tsx` is the page, `*-form.tsx` the interactive form                     |
+| `lib/auth-client.ts`                | Better Auth's browser client, and `friendlyAuthError` (error codes in plain English)           |
+| `app/dev/hello/`                    | The hidden streaming test page                                                                 |
+| `app/dev/agent/`                    | The hidden agent test page: Space, prompt, live steps, approval cards, answer, tokens and cost |
 
 ## packages/shared: used by the browser and the server
 
@@ -67,20 +70,22 @@ No Node-only code. Every shape both sides read lives here as a Zod schema.
 | `src/me.ts`                         | The shape of `GET /api/me`                                                                                          |
 | `src/auth.ts`                       | Password length rules (the API and the sign-up form both use them)                                                  |
 | `src/health.ts`, `src/dev-hello.ts` | Shapes for the health check and the streaming test                                                                  |
+| `src/dev-agent.ts`                  | Request, event and approval shapes shared by the agent test route and page                                          |
 | `src/sse.ts`                        | Reading and writing server-sent events (streaming)                                                                  |
 
 ## packages/db: the database
 
-| Path                   | What it's for                                                                                                             |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `prisma/schema.prisma` | Every table and column, with comments saying what each is for                                                             |
-| `prisma/migrations/`   | One folder per change, applied in order. Raw SQL rules sit at the end of the migration that made the table                |
-| `prisma.config.ts`     | Where Prisma finds the schema and the database (direct connection for migrations)                                         |
-| `src/client.ts`        | `createDb(url)` (Prisma through the `pg` driver) and `checkDatabase`                                                      |
-| `src/generated/`       | The Prisma client, rebuilt by `prisma generate`. Not committed                                                            |
-| `seed/`                | The demo users. `maya.ts` and `arjun.ts` describe them in plain data, `write.ts` turns that into rows, `index.ts` runs it |
-| `tests/schema/`        | One file per schema step: proves each rule Postgres enforces                                                              |
-| `tests/seed/`          | Proves the demo data tells its stories, and the Phase 1 check                                                             |
+| Path                   | What it's for                                                                                                                     |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `prisma/schema.prisma` | Every table and column, with comments saying what each is for                                                                     |
+| `prisma/migrations/`   | One folder per change, applied in order. Raw SQL rules sit at the end of the migration that made the table                        |
+| `prisma.config.ts`     | Where Prisma finds the schema and the database (direct connection for migrations)                                                 |
+| `src/client.ts`        | `createDb(url)` (Prisma through the `pg` driver) and `checkDatabase`                                                              |
+| `src/index.ts`         | `createDb`, `checkDatabase`, the `Db` type, and Prisma's generated types (`Prisma.EntryWhereInput`…) for code that builds queries |
+| `src/generated/`       | The Prisma client, rebuilt by `prisma generate`. Not committed                                                                    |
+| `seed/`                | The demo users. `maya.ts` and `arjun.ts` describe them in plain data, `write.ts` turns that into rows, `index.ts` runs it         |
+| `tests/schema/`        | One file per schema step: proves each rule Postgres enforces                                                                      |
+| `tests/seed/`          | Proves the demo data tells its stories, and the Phase 1 check                                                                     |
 
 ## packages/agent: the Agentaus client (owner: Manan)
 
@@ -101,13 +106,21 @@ cost tracking.
 The loop that turns a prompt into tool calls and an answer. Server only; uses `packages/agent` to
 talk to Agentaus and `packages/db` for data. Built up through Phase 2.
 
-| File                   | What it's for                                                                        |
-| ---------------------- | ------------------------------------------------------------------------------------ |
-| `src/dates.ts`         | `todayIn(timeZone)`: today's date and label where the user is, not on the UTC server |
-| `src/space-context.ts` | `loadSpaceContext`: ownership check, then the Space, categories, links and memories  |
-| `src/system-prompt.ts` | `SYSTEM_RULES`, `PROMPT_VERSION`, `asData` and `buildSystemMessage`                  |
-| `src/index.ts`         | What other packages may import                                                       |
-| `tests/`               | Dates, prompt contents and injection, and (with Postgres) who may load which Space   |
+| File                                                                               | What it's for                                                                                                                                                                                                                                                                                                     |
+| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/dates.ts`                                                                     | `todayIn(timeZone)`: today's date and label where the user is, not on the UTC server                                                                                                                                                                                                                              |
+| `src/space-context.ts`                                                             | `loadSpaceContext`: ownership check, then the Space, categories, links and memories                                                                                                                                                                                                                               |
+| `src/system-prompt.ts`                                                             | `SYSTEM_RULES`, `PROMPT_VERSION`, `asData` and `buildSystemMessage`                                                                                                                                                                                                                                               |
+| `src/tools/tool.ts`                                                                | `defineTool`, `toolDefinitions` (strict JSON schemas), `executeToolCall` (checks, permission, errors)                                                                                                                                                                                                             |
+| `src/tools/fields.ts`                                                              | Shared input fields: dates, amounts as text to cents, names                                                                                                                                                                                                                                                       |
+| `src/tools/records.ts`                                                             | Category and contact lookup by name, how entries look to the AI, audit rows                                                                                                                                                                                                                                       |
+| `src/tools/query-entries.ts`, `add-entries.ts`, `change-entry.ts`, `categories.ts` | The six Phase 2 tools                                                                                                                                                                                                                                                                                             |
+| `src/run-agent.ts`                                                                 | `runAgent`: one prompt answered. Run record, messages, tool rounds, steps, usage, 8-round limit                                                                                                                                                                                                                   |
+| `src/approvals.ts`                                                                 | `decideAction` (approve or reject a held call, once, owner only) and `listPendingActions`                                                                                                                                                                                                                         |
+| `src/tools/index.ts`                                                               | `PHASE_2_TOOLS`, the list sent to Agentaus                                                                                                                                                                                                                                                                        |
+| `src/index.ts`                                                                     | What other packages may import                                                                                                                                                                                                                                                                                    |
+| `scripts/try-prompt.ts`, `scripts/try-agent.ts`                                    | Live checks against Agentaus with Maya's demo data                                                                                                                                                                                                                                                                |
+| `tests/`                                                                           | Dates, prompt contents and injection, tool schemas and argument checks, and (with Postgres) who may load which Space, every tool's results, refs and audit rows, the loop (`run-agent.test.ts`) and the approval gate (`approvals.test.ts`). `tests/helpers/fake-agentaus.ts` is a scripted stand-in for Agentaus |
 
 ## packages/config: shared settings
 
