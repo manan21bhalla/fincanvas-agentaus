@@ -1,0 +1,22 @@
+{
+  "name": "agent-live-check",
+  "private": true,
+  "type": "module",
+  "description": "Phase 2.1 gate: calls chat, chatStream and extract from @fincanvas/agent against the real Agentaus",
+  "scripts": {
+    "check": "tsx --env-file-if-exists=../../apps/api/.env live-check.ts",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fincanvas/agent": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@fincanvas/config": "workspace:*",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
+  }
+}

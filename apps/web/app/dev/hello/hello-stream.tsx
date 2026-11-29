@@ -47,7 +47,8 @@ export function HelloStream() {
         } else if (event.event === "done") {
           const { ms, usage } = devHelloEventSchemas.done.parse(data);
           const tokens = usage
-            ? `${usage.prompt_tokens} tokens in, ${usage.completion_tokens} out`
+            ? `${usage.inputTokens} tokens in (${usage.cachedInputTokens} cached), ` +
+              `${usage.outputTokens} out · ${(usage.costMicroAud / 10_000).toFixed(2)} cents`
             : "no token count reported";
           setState({ kind: "done", ms, tokens });
         } else if (event.event === "error") {

@@ -97,16 +97,20 @@ apps/
   web/        Next.js app: the canvas and pages. Calls only the API.
   api/        Express API: the agent loop, tools and all Agentaus calls.
 packages/
+  agent/      The Agentaus client (chat, chatStream, extract). Server only.
   config/     Shared TypeScript and ESLint settings
   shared/     Types, Zod schemas and helpers used by web and api
 scripts/
-  agentaus-check/   One-off check that the Agentaus key, plain calls and tool calls work
+  agentaus-check/     One-off check that the Agentaus key, plain calls and tool calls work
+  agent-live-check/   Calls chat, chatStream and extract from packages/agent against the real Agentaus
 infra/
   caddy/      Local reverse proxy config
 ```
 
-More packages (`db`, `agent`, `documents`) and the `worker` app arrive with the phases that need them.
-`scripts/agentaus-check` reads the root `.env` (copy the root `.env.example`).
+More packages (`db`, `documents`) and the `worker` app arrive with the phases that need them.
+Both scripts read the same `apps/api/.env` as the API and spend a few cents of Agentaus credit:
+`pnpm --filter agentaus-check check` and `pnpm --filter agent-live-check check`.
+What we've measured about Agentaus is in [docs/agentaus-notes.md](docs/agentaus-notes.md).
 
 ## Team
 

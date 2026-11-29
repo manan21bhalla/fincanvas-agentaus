@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Checks that the Agentaus API key, plain calls and tool calls work",
   "scripts": {
-    "check": "tsx --env-file-if-exists=../../.env agentaus-check.ts",
+    "check": "tsx --env-file-if-exists=../../apps/api/.env agentaus-check.ts",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

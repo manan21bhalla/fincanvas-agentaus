@@ -6,11 +6,15 @@
  *   2. A full tool-call round trip works: the model asks for a custom tool,
  *      we run it, send the result back, and get a final answer.
  *
- * Run from the repo root:
- *   cd scripts/agentaus-check && npm install && npm run check
+ * This is the one place that calls Agentaus without packages/agent, on purpose: it tests the
+ * raw API itself, so a bug in our client can't hide a problem with Agentaus (or the reverse).
+ * Everything else must use packages/agent (scripts/agent-live-check tests that path).
+ *
+ * Run from the repo root (after `pnpm install`):
+ *   pnpm --filter agentaus-check check
  *
  * Reads AGENTAUS_API_KEY (required) and AGENTAUS_BASE_URL (optional)
- * from the .env file in the repo root. The key is never printed.
+ * from apps/api/.env, the same file the API uses. The key is never printed.
  */
 
 const BASE_URL = (process.env.AGENTAUS_BASE_URL ?? "https://agentaus.com.au").replace(/\/+$/, "");
@@ -39,7 +43,7 @@ interface ChatResponse {
 }
 
 const ERROR_HINTS: Record<number, string> = {
-  401: "The API key was rejected. Check AGENTAUS_API_KEY in your .env file.",
+  401: "The API key was rejected. Check AGENTAUS_API_KEY in apps/api/.env.",
   402: "The account is out of credits.",
   406: "The server rejected the Accept header. Do not send 'text/event-stream'.",
   429: "Rate limited. Wait and try again (see the Retry-After header).",
@@ -151,7 +155,7 @@ async function testToolRoundTrip(): Promise<void> {
 async function main(): Promise<void> {
   if (!API_KEY) {
     console.error(
-      "AGENTAUS_API_KEY is not set. Copy .env.example to .env in the repo root and add your key.",
+      "AGENTAUS_API_KEY is not set. Copy apps/api/.env.example to apps/api/.env and add your key.",
     );
     process.exit(1);
   }

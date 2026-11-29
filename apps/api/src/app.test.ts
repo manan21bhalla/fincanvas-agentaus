@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { healthResponseSchema, readSseEvents, type SseEvent } from "@fincanvas/shared";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "./app";
 import { loadEnv } from "./env";
 
@@ -74,8 +74,16 @@ describe("GET /api/dev/hello", () => {
       res.writeHead(200, { "Content-Type": "text/event-stream" });
       res.write(chunk("Hello, "));
       res.write(chunk("FinCanvas!"));
+      res.write(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: "stop" }] })}\n\n`);
       res.write(
-        `data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: 12, completion_tokens: 5 } })}\n\n`,
+        `data: ${JSON.stringify({
+          choices: [],
+          usage: {
+            prompt_tokens: 12,
+            completion_tokens: 5,
+            prompt_tokens_details: { cached_tokens: 8 },
+          },
+        })}\n\n`,
       );
       res.end("data: [DONE]\n\n");
     };
@@ -88,7 +96,13 @@ describe("GET /api/dev/hello", () => {
     ]);
     const done = events.at(-1)!;
     expect(done.event).toBe("done");
-    expect(JSON.parse(done.data).usage).toEqual({ prompt_tokens: 12, completion_tokens: 5 });
+    // Cost from packages/agent: 4 uncached × 1.7 + 8 cached × 0 + 5 × 6.7 = 40.3 micro-AUD.
+    expect(JSON.parse(done.data).usage).toEqual({
+      inputTokens: 12,
+      cachedInputTokens: 8,
+      outputTokens: 5,
+      costMicroAud: 40,
+    });
 
     // What we sent to Agentaus.
     expect(lastRequest?.headers.authorization).toBe("Bearer test-key");
@@ -99,7 +113,13 @@ describe("GET /api/dev/hello", () => {
   it("handles a plain JSON reply too", async () => {
     respond = (_req, res) => {
       res.writeHead(200, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ choices: [{ message: { content: "Hi there." } }] }));
+      res.end(
+        JSON.stringify({
+          choices: [
+            { message: { role: "assistant", content: "Hi there." }, finish_reason: "stop" },
+          ],
+        }),
+      );
     };
     const base = await startApi({ AGENTAUS_API_KEY: "test-key" });
     const events = await readEvents(`${base}/api/dev/hello`);
@@ -117,6 +137,24 @@ describe("GET /api/dev/hello", () => {
     expect(events).toHaveLength(1);
     expect(events[0]!.event).toBe("error");
     expect(JSON.parse(events[0]!.data).message).toMatch(/out of credits/);
+  });
+
+  it("logs a loud alert when Agentaus is out of credits", async () => {
+    respond = (_req, res) => {
+      res.writeHead(402, { "Content-Type": "application/json" });
+      res.end('{"error":"out of credits"}');
+    };
+    const logged: string[] = [];
+    const spy = vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
+      logged.push(args.map(String).join(" "));
+    });
+    try {
+      const base = await startApi({ AGENTAUS_API_KEY: "test-key" });
+      await readEvents(`${base}/api/dev/hello`);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(logged.some((line) => line.startsWith("ALERT: Agentaus is out of credits"))).toBe(true);
   });
 
   it("explains when the API key is missing", async () => {

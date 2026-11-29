@@ -13,6 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fincanvas/agent": "workspace:*",
     "@fincanvas/shared": "workspace:*",
     "express": "catalog:",
     "zod": "catalog:"
