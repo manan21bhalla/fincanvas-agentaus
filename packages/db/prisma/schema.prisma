@@ -114,6 +114,8 @@ model Space {
   agentRuns     AgentRun[]
   messages      Message[]
 
+  // A user's Spaces.
+  @@index([ownerId])
   @@map("spaces")
 }
 
@@ -128,6 +130,8 @@ model SpaceLink {
   to   Space @relation("LinkTo", fields: [toSpaceId], references: [id], onDelete: Cascade)
 
   @@id([fromSpaceId, toSpaceId])
+  // "Which Spaces read this one?" (the primary key covers the other direction).
+  @@index([toSpaceId])
   @@map("space_links")
 }
 
@@ -177,6 +181,7 @@ model Contact {
   entries   Entry[]
   documents Document[]
 
+  @@index([spaceId])
   @@map("contacts")
 }
 
@@ -198,6 +203,8 @@ model Entry {
   type        EntryType
   /// Whole cents, in the direction of `type`: an expense of $45.20 is 4520.
   /// Negative means a refund or credit (a -1500 expense is $15.00 back). Never zero.
+  /// A transfer between the user's own Spaces is two entries: positive in the Space the money
+  /// moved into, negative in the one it left. Transfers are neither income nor spending.
   amountCents Int       @map("amount_cents")
   /// The GST included in amountCents (one-eleventh for a taxable sale), 0 if none.
   gstCents    Int       @default(0) @map("gst_cents")
@@ -228,6 +235,14 @@ model Entry {
   sourceDocument Document? @relation(fields: [sourceDocumentId], references: [id], onDelete: SetNull)
   agentRun       AgentRun? @relation(fields: [agentRunId], references: [id], onDelete: SetNull)
 
+  // The main one: a Space's entries for a period ("this month", charts, the Phase 1 check).
+  @@index([spaceId, occurredOn])
+  // Totals by category or contact ("what did I spend on food?", "what has Café Rio paid?").
+  @@index([categoryId, occurredOn])
+  @@index([contactId, occurredOn])
+  // The entries a document or an agent run created (the live feed's tap-through).
+  @@index([sourceDocumentId])
+  @@index([agentRunId])
   @@map("entries")
 }
 
@@ -288,6 +303,11 @@ model AuditLog {
   /// can't be deleted on its own. Deleting the whole Space removes both together.
   agentRun  AgentRun? @relation(fields: [agentRunId], references: [id], onDelete: NoAction)
 
+  // A Space's recent activity, and one row's full history.
+  @@index([spaceId, createdAt])
+  @@index([tableName, rowId])
+  @@index([agentRunId])
+  @@index([actorUserId])
   @@map("audit_log")
 }
 
@@ -352,6 +372,13 @@ model Document {
   agentRun AgentRun?      @relation(fields: [agentRunId], references: [id], onDelete: SetNull)
 
   @@unique([spaceId, type, number])
+  // "Unpaid invoices", "drafts": a Space's documents by status (guide).
+  @@index([spaceId, status])
+  // Documents by type and date ("November's receipts"), and what's in a folder.
+  @@index([spaceId, type, issuedOn])
+  @@index([folderId])
+  @@index([contactId])
+  @@index([agentRunId])
   @@map("documents")
 }
 
@@ -429,6 +456,9 @@ model Folder {
   children  Folder[]   @relation("FolderTree")
   documents Document[]
 
+  // A Space's top-level folders, and a folder's sub-folders.
+  @@index([spaceId])
+  @@index([parentId])
   @@map("folders")
 }
 
@@ -450,6 +480,7 @@ model Board {
   space Space  @relation(fields: [spaceId], references: [id], onDelete: Cascade)
   cards Card[]
 
+  @@index([spaceId, position])
   @@map("boards")
 }
 
@@ -478,6 +509,10 @@ model Card {
   document    Document?    @relation(fields: [documentId], references: [id], onDelete: Cascade)
   goal        Goal?        @relation(fields: [goalId], references: [id], onDelete: Cascade)
 
+  @@index([boardId])
+  @@index([chartRecipeId])
+  @@index([goalId])
+  @@index([documentId])
   @@map("cards")
 }
 
@@ -516,6 +551,7 @@ model ChartRecipe {
   snapshots ChartSnapshot[]
   cards     Card[]
 
+  @@index([spaceId])
   @@map("chart_recipes")
 }
 
@@ -528,6 +564,8 @@ model ChartRecipeSpace {
   space       Space       @relation(fields: [spaceId], references: [id], onDelete: Cascade)
 
   @@id([chartRecipeId, spaceId])
+  // "Which recipes read this Space?" (the primary key covers the other direction).
+  @@index([spaceId])
   @@map("chart_recipe_spaces")
 }
 
@@ -576,6 +614,7 @@ model Goal {
   space Space  @relation(fields: [spaceId], references: [id], onDelete: Cascade)
   cards Card[]
 
+  @@index([spaceId, status])
   @@map("goals")
 }
 
@@ -628,6 +667,10 @@ model Task {
   document Document? @relation(fields: [documentId], references: [id], onDelete: SetNull)
   agentRun AgentRun? @relation(fields: [agentRunId], references: [id], onDelete: SetNull)
 
+  // A Space's open tasks by due date (guide: Space + status), and the "Today" view.
+  @@index([spaceId, status, dueOn])
+  @@index([documentId])
+  @@index([agentRunId])
   @@map("tasks")
 }
 
@@ -668,6 +711,9 @@ model Automation {
   /// Every run of this automation, for the Space's activity log.
   runs  AgentRun[]
 
+  // The worker's question every minute: "which automations are due?"
+  @@index([nextRunAt])
+  @@index([spaceId])
   @@map("automations")
 }
 
@@ -700,6 +746,9 @@ model Memory {
   space    Space     @relation(fields: [spaceId], references: [id], onDelete: Cascade)
   agentRun AgentRun? @relation(fields: [agentRunId], references: [id], onDelete: SetNull)
 
+  // The active facts given to the AI on every run.
+  @@index([spaceId, active])
+  @@index([agentRunId])
   @@map("memories")
 }
 
@@ -751,6 +800,10 @@ model AgentRun {
   memories   Memory[]
   auditLog   AuditLog[]
 
+  // A Space's run history, newest first, and an automation's runs.
+  @@index([spaceId, startedAt])
+  @@index([automationId])
+  @@index([userId])
   @@map("agent_runs")
 }
 
@@ -823,6 +876,9 @@ model Message {
   space    Space     @relation(fields: [spaceId], references: [id], onDelete: Cascade)
   agentRun AgentRun? @relation(fields: [agentRunId], references: [id], onDelete: SetNull)
 
+  // A Space's chat history in order.
+  @@index([spaceId, createdAt])
+  @@index([agentRunId])
   @@map("messages")
 }
 
