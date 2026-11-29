@@ -1,18 +1,39 @@
+import { toNodeHandler } from "better-auth/node";
 import express, { type ErrorRequestHandler } from "express";
 import { createApiAgentausClient } from "./agentaus";
+import type { Auth } from "./auth";
 import { devHelloRouter } from "./dev/hello";
 import type { Env } from "./env";
 import { healthRouter } from "./routes/health";
+
+/** Things the app uses that are built outside it, so tests can swap them. */
+export interface AppServices {
+  /** Login. Undefined when DATABASE_URL or BETTER_AUTH_SECRET isn't set. */
+  auth?: Auth;
+}
 
 /**
  * Build the Express app without starting it, so tests can run it on a random port.
  * Every route lives under /api, because Caddy sends /api/* here and everything else to Next.js.
  */
-export function createApp(env: Env) {
+export function createApp(env: Env, services: AppServices = {}) {
   const app = express();
 
   // Don't advertise the framework in response headers.
   app.disable("x-powered-by");
+
+  // Login routes come first: Better Auth reads the request body itself, and express.json()
+  // running before it makes sign-in requests hang.
+  if (services.auth) {
+    app.all("/api/auth/*splat", toNodeHandler(services.auth));
+  } else {
+    app.all("/api/auth/*splat", (_req, res) => {
+      res.status(503).json({
+        error: "Login isn't set up on this server: set DATABASE_URL and BETTER_AUTH_SECRET.",
+      });
+    });
+  }
+
   app.use(express.json({ limit: "1mb" }));
 
   app.use("/api", healthRouter());

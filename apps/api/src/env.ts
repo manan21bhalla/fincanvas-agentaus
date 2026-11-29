@@ -17,8 +17,19 @@ const envSchema = z.object({
 
   ENABLE_DEV_ROUTES: booleanFlag.optional(),
 
-  // Not used until Phase 1 (database).
+  // The pooled Postgres connection string (Neon's "-pooler" host). Optional so CI and the
+  // Phase 0 routes can run without a database; login needs it.
   DATABASE_URL: z.url().optional(),
+
+  // Login (Better Auth). Off unless both DATABASE_URL and BETTER_AUTH_SECRET are set.
+  // The secret signs session cookies: at least 32 random characters, different per environment.
+  BETTER_AUTH_SECRET: z.string().min(32, "must be at least 32 characters").optional(),
+  // The address people open the app at: Caddy's, not the API's own port, so cookies and the
+  // origin check match the browser.
+  BETTER_AUTH_URL: z
+    .url()
+    .default("http://localhost:8080")
+    .transform((url) => url.replace(/\/+$/, "")),
 });
 
 export type Env = Omit<z.infer<typeof envSchema>, "ENABLE_DEV_ROUTES"> & {
@@ -40,6 +51,12 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
     throw new Error(`Invalid environment variables:\n${z.prettifyError(result.error)}`);
   }
   const env = result.data;
+  if (env.NODE_ENV === "production" && (!env.DATABASE_URL || !env.BETTER_AUTH_SECRET)) {
+    // Production without login would serve an app nobody can sign in to: refuse to start.
+    throw new Error(
+      "Invalid environment variables:\nDATABASE_URL and BETTER_AUTH_SECRET are required in production",
+    );
+  }
   return {
     ...env,
     ENABLE_DEV_ROUTES: env.ENABLE_DEV_ROUTES ?? env.NODE_ENV !== "production",
