@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { checkDatabase, createDb } from "../src/client";
+import { createTestDb } from "./helpers/test-db";
 
 describe("createDb", () => {
   it("refuses an empty connection string with a clear message", () => {
@@ -13,7 +14,7 @@ describe("createDb", () => {
 const url = process.env.DATABASE_URL;
 
 describe.skipIf(!url)("connection to Postgres", () => {
-  const db = createDb(url ?? "");
+  const db = createTestDb();
 
   afterAll(async () => {
     await db.$disconnect();

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createDb } from "../../src/client";
 import { expectDbError } from "../helpers/db-errors";
+import { createTestDb } from "../helpers/test-db";
 
 // Rules the database enforces for Schema C (canvas, charts, goals, tasks, automations, memory).
 // Needs a real Postgres with the migrations applied; skipped when DATABASE_URL isn't set (CI).
@@ -18,7 +18,7 @@ const salesRecipe = {
 };
 
 describe.skipIf(!url)("Schema C rules in Postgres", () => {
-  const db = createDb(url ?? "");
+  const db = createTestDb();
   let userId = "";
   let businessId = "";
   let overviewId = "";

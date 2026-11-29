@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { createDb } from "../../src/client";
+import { createTestDb } from "../helpers/test-db";
 
 // Checks the indexes are really in the database (step 1.8), so a later migration can't drop
 // one unnoticed. Needs a real Postgres with the migrations applied; skipped when
@@ -7,7 +7,7 @@ import { createDb } from "../../src/client";
 const url = process.env.DATABASE_URL;
 
 describe.skipIf(!url)("Indexes in Postgres", () => {
-  const db = createDb(url ?? "");
+  const db = createTestDb();
 
   afterAll(async () => {
     await db.$disconnect();

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createDb } from "../../src/client";
 import { expectDbError } from "../helpers/db-errors";
+import { createTestDb } from "../helpers/test-db";
 
 // These tests check the rules the database itself enforces (Schema A), so they need a real
 // Postgres with the migrations applied. They are skipped when DATABASE_URL isn't set (CI).
@@ -9,7 +9,7 @@ import { expectDbError } from "../helpers/db-errors";
 const url = process.env.DATABASE_URL;
 
 describe.skipIf(!url)("Schema A rules in Postgres", () => {
-  const db = createDb(url ?? "");
+  const db = createTestDb();
   const email = `schema-test-${randomUUID()}@example.invalid`;
   let userId = "";
   let spaceId = "";

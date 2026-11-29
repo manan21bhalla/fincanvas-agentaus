@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createDb } from "../../src/client";
 import { arjun } from "../../seed/arjun";
 import { maya } from "../../seed/maya";
 import { expandUser, writeUser } from "../../seed/write";
+import { createTestDb } from "../helpers/test-db";
 
 // The Phase 1 check from the build guide: "the seed script builds both demo users, and a plain
 // SQL query gives Maya's November income exactly." Needs a real Postgres with the migrations
@@ -11,7 +11,7 @@ import { expandUser, writeUser } from "../../seed/write";
 const url = process.env.DATABASE_URL;
 
 describe.skipIf(!url)("Phase 1 check", () => {
-  const db = createDb(url ?? "");
+  const db = createTestDb();
 
   beforeAll(async () => {
     await writeUser(db, expandUser(maya));

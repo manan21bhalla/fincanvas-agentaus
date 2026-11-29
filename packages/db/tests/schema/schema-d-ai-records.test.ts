@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createDb } from "../../src/client";
 import { expectDbError } from "../helpers/db-errors";
+import { createTestDb } from "../helpers/test-db";
 
 // Rules the database enforces for Schema D (agent runs, run steps, messages).
 // Needs a real Postgres with the migrations applied; skipped when DATABASE_URL isn't set (CI).
@@ -10,7 +10,7 @@ import { expectDbError } from "../helpers/db-errors";
 const url = process.env.DATABASE_URL;
 
 describe.skipIf(!url)("Schema D rules in Postgres", () => {
-  const db = createDb(url ?? "");
+  const db = createTestDb();
   let userId = "";
   let spaceId = "";
 

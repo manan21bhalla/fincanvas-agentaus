@@ -20,7 +20,8 @@
       "dependsOn": ["transit"]
     },
     "test": {
-      "dependsOn": ["transit", "generate", "^generate"]
+      "dependsOn": ["transit", "generate", "^generate"],
+      "passThroughEnv": ["DATABASE_URL", "DIRECT_DATABASE_URL"]
     },
     "dev": {
       "cache": false,
