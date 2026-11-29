@@ -39,6 +39,7 @@ Plain `pnpm --filter @fincanvas/db test` does not, so run `generate` first after
 | `pnpm db:migrate`                      | After editing `schema.prisma`: creates a new migration and applies it                                   |
 | `pnpm db:deploy`                       | Applies migrations that haven't run yet, without creating any (CI, staging, prod)                       |
 | `pnpm db:studio`                       | Opens Prisma Studio to browse the data                                                                  |
+| `pnpm db:seed`                         | Creates (or recreates) the demo users Maya and Arjun                                                    |
 | `pnpm --filter @fincanvas/db generate` | Rebuilds the client in `src/generated` (Turborepo also does this before typecheck, test, build and dev) |
 
 ## Rules
@@ -57,3 +58,19 @@ await checkDatabase(db); // { ok: true, version: "18.x" }
 ```
 
 Create one client when the process starts and reuse it.
+
+## Demo data
+
+`pnpm db:seed` creates the two demo users from the FinCanvas idea, with three months of data
+(1 September to 28 November 2026). It only ever deletes and recreates these two users, so it is
+safe to run again. It refuses to run with `NODE_ENV=production`.
+
+| User                                  | Spaces                                                        | Stories the data is built to tell                                                                                                                                                        |
+| ------------------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Maya, `maya@demo.fincanvas.invalid`   | Maya's Kitchen (catering, GST-registered), Personal, Overview | November income $13,039.50, up 12% on October, mostly from two corporate clients. The week of 23 November earned $4,200, up 9%. Two invoices overdue. Groceries at 87% of a $600 budget. |
+| Arjun, `arjun@demo.fincanvas.invalid` | Café job, Tutoring, Laptop fund, Overview                     | Saved $320 in November, $80 more than October. $900 is 60% of the $1,500 laptop goal.                                                                                                    |
+
+The data lives in `seed/maya.ts` and `seed/arjun.ts`, written as plain descriptions, and
+`seed/write.ts` turns them into rows. `tests/seed/` checks every story number, and
+`tests/seed/phase-1-check.test.ts` runs the Phase 1 check: a plain SQL query gives Maya's
+November income exactly.

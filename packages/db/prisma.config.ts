@@ -12,6 +12,8 @@ export default defineConfig({
   schema: "prisma/schema.prisma",
   migrations: {
     path: "prisma/migrations",
+    // `prisma db seed` (pnpm db:seed) runs this: the demo users Maya and Arjun.
+    seed: "tsx seed/index.ts",
   },
   datasource: {
     // Migrations need a direct connection, not a pooled one. With Neon, set
