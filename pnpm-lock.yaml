@@ -281,6 +281,9 @@ importers:
       '@fincanvas/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@fincanvas/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
       '@fincanvas/shared':
         specifier: workspace:*
         version: link:../../packages/shared

@@ -41,21 +41,23 @@ Express 5. The only process that holds secrets.
 | `src/routes/health.ts` | `GET /api/health`                                                                                                                                                                             |
 | `src/routes/me.ts`     | `GET /api/me`: the signed-in user and their Spaces. The first route that enforces "only your own Spaces"                                                                                      |
 | `src/dev/hello.ts`     | `GET /api/dev/hello`: the Phase 0 streaming test, development only                                                                                                                            |
+| `src/dev/agent.ts`     | `POST /api/dev/agent` (runs the agent loop, streams its events), `GET`/`POST /api/dev/actions` (approval cards). Signed in, development only                                                  |
 | `tests/helpers/api.ts` | `startApi`, a cookie-keeping test `browser`, test login settings, `createTestDb`                                                                                                              |
 
 ## apps/web: the pages
 
 Next.js 16 (App Router). Talks only to the API, over the same address.
 
-| File                                | What it's for                                                                        |
-| ----------------------------------- | ------------------------------------------------------------------------------------ |
-| `app/layout.tsx`, `app/globals.css` | The page shell and placeholder styles (the real design comes in Phase 6)             |
-| `app/page.tsx`                      | Home: API status and the account panel                                               |
-| `app/api-status.tsx`                | "API: connected", from `GET /api/health`                                             |
-| `app/account-panel.tsx`             | Who's signed in and their Spaces, from `GET /api/me`; Sign out                       |
-| `app/sign-in/`, `app/sign-up/`      | The login pages. `page.tsx` is the page, `*-form.tsx` the interactive form           |
-| `lib/auth-client.ts`                | Better Auth's browser client, and `friendlyAuthError` (error codes in plain English) |
-| `app/dev/hello/`                    | The hidden streaming test page                                                       |
+| File                                | What it's for                                                                                  |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `app/layout.tsx`, `app/globals.css` | The page shell and placeholder styles (the real design comes in Phase 6)                       |
+| `app/page.tsx`                      | Home: API status and the account panel                                                         |
+| `app/api-status.tsx`                | "API: connected", from `GET /api/health`                                                       |
+| `app/account-panel.tsx`             | Who's signed in and their Spaces, from `GET /api/me`; Sign out                                 |
+| `app/sign-in/`, `app/sign-up/`      | The login pages. `page.tsx` is the page, `*-form.tsx` the interactive form                     |
+| `lib/auth-client.ts`                | Better Auth's browser client, and `friendlyAuthError` (error codes in plain English)           |
+| `app/dev/hello/`                    | The hidden streaming test page                                                                 |
+| `app/dev/agent/`                    | The hidden agent test page: Space, prompt, live steps, approval cards, answer, tokens and cost |
 
 ## packages/shared: used by the browser and the server
 
@@ -67,6 +69,7 @@ No Node-only code. Every shape both sides read lives here as a Zod schema.
 | `src/me.ts`                         | The shape of `GET /api/me`                                                                                          |
 | `src/auth.ts`                       | Password length rules (the API and the sign-up form both use them)                                                  |
 | `src/health.ts`, `src/dev-hello.ts` | Shapes for the health check and the streaming test                                                                  |
+| `src/dev-agent.ts`                  | Request, event and approval shapes shared by the agent test route and page                                          |
 | `src/sse.ts`                        | Reading and writing server-sent events (streaming)                                                                  |
 
 ## packages/db: the database

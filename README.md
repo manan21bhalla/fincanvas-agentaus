@@ -98,6 +98,13 @@ The web app never sees them.
 
 With the demo data seeded (`pnpm db:seed`) and your key in `apps/api/.env`:
 
+**In the browser:** `pnpm dev`, open **http://localhost:8080/sign-in**, sign in as
+`maya@demo.fincanvas.invalid` / `maya-demo-password`, then go to **http://localhost:8080/dev/agent**.
+Pick a Space, click one of the example prompts (or type your own) and press **Run**: the steps,
+any approval card, the answer, and the tokens and cost appear as they happen.
+
+**From the terminal:**
+
 ```bash
 pnpm --filter @fincanvas/engine try-agent                  # Phase 2 gate prompts + approval card, PASS/FAIL
 pnpm --filter @fincanvas/engine try-agent -- "What did I spend on ingredients each week in November?"

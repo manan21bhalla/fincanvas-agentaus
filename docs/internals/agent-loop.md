@@ -5,15 +5,15 @@ of FinCanvas; everything later is more tools.
 
 **Status:** being built in Phase 2. Each step updates this page when it lands.
 
-| Step | Part                                                                                                              | Status  |
-| ---- | ----------------------------------------------------------------------------------------------------------------- | ------- |
-| 2.1  | Agentaus client (`packages/agent`)                                                                                | Done    |
-| 2.2  | `packages/engine`, the system prompt and the Space context                                                        | Done    |
-| 2.3  | First tools: `query_entries`, `add_entries`, `update_entry`, `delete_entry`, `list_categories`, `create_category` | Done    |
-| 2.4  | The loop: run record, context, tool calls, steps, 8-round limit                                                   | Done    |
-| 2.5  | Approval gate for risky actions                                                                                   | Done    |
-| 2.6  | Test page runs the full loop                                                                                      | Next    |
-| 2.7  | Gate: Maya's November income is exactly $13,039.50                                                                | Planned |
+| Step | Part                                                                                                              | Status |
+| ---- | ----------------------------------------------------------------------------------------------------------------- | ------ |
+| 2.1  | Agentaus client (`packages/agent`)                                                                                | Done   |
+| 2.2  | `packages/engine`, the system prompt and the Space context                                                        | Done   |
+| 2.3  | First tools: `query_entries`, `add_entries`, `update_entry`, `delete_entry`, `list_categories`, `create_category` | Done   |
+| 2.4  | The loop: run record, context, tool calls, steps, 8-round limit                                                   | Done   |
+| 2.5  | Approval gate for risky actions                                                                                   | Done   |
+| 2.6  | Test page runs the full loop                                                                                      | Done   |
+| 2.7  | Gate: Maya's November income is exactly $13,039.50                                                                | Next   |
 
 ## The plan
 
@@ -206,7 +206,6 @@ Step 2.6's test page shows them; Phase 3 turns them into the live feed's event t
 
 - Older chat isn't summarised yet, only noted. The guide asks for a short summary; that needs an
   extra Agentaus call per run, so it waits for Phase 9 (memory), which summarises anyway.
-- Nothing calls `runAgent` from the API yet: that's step 2.6.
 
 ## The approval gate (step 2.5)
 
@@ -238,6 +237,30 @@ sending emails and scheduling automations. **The AI can't approve these itself.*
 
 Not yet: an **Edit** button on the card (the guide's "Send / Edit / Cancel" is for documents,
 Phase 7), and the later setting to skip the card with a 10-second undo instead.
+
+## The test page (step 2.6)
+
+**http://localhost:8080/dev/agent** (signed in; development only). Pick one of your Spaces, type a
+prompt or click one of the three gate prompts, and press **Run**. You see:
+
+- **Steps** as each is saved: "Reading your request", "Pulling income for November 2026", with how
+  long it took, the tool, and how many entries are behind it.
+- **Waiting for you:** an approval card for each risky action, with **Approve** and **Cancel**.
+  Cards still waiting from earlier runs appear when you pick the Space.
+- **Answer**, streamed as it arrives.
+- The run's status, rounds, input tokens (and how many were cached), output tokens and cost.
+
+How it fits together: the page `POST`s to `/api/dev/agent` and reads the SSE stream with `fetch`
+and `readSseEvents` (not `EventSource`, which can't `POST` and reconnects by itself, which would
+start a second paid run). The API route (`apps/api/src/dev/agent.ts`) checks the body, then calls
+`runAgent` with an `onEvent` that writes each event to the stream; the shapes are in
+`packages/shared/src/dev-agent.ts`, so the page parses exactly what the API sends. The stream only
+opens on the first event, so errors found before the run starts (bad body, someone else's Space)
+are plain JSON with the right status. Closing the page cancels the run. The buttons call
+`POST /api/dev/actions/:id`, which calls `decideAction`. See the [API reference](../api.md#post-apidevagent).
+
+`/api/dev/hello` already uses `packages/agent`'s `chatStream`, the other half of this step in the
+roadmap.
 
 ### Try it for real
 

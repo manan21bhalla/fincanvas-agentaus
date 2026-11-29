@@ -120,6 +120,41 @@ Streams a one-line reply from Agentaus as server-sent events, to check the conne
 exists when `ENABLE_DEV_ROUTES` is on (the default outside production). Spends a little
 Agentaus credit.
 
+### `POST /api/dev/agent`
+
+Runs the full agent loop for one prompt (step 2.6) and streams what happens as server-sent events.
+**Signed in only**, and only in your own Spaces. Development only (`ENABLE_DEV_ROUTES`). Spends a
+little Agentaus credit (about 0.3 to 0.8 cents a prompt). Phase 3 replaces it with the real run
+endpoints.
+
+Send `{ "spaceId": "<one of your Space ids from /api/me>", "prompt": "How much did I earn in November?" }`.
+
+| Event             | Data                                                                                                                                     |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `run_started`     | `{ runId }`, first                                                                                                                       |
+| `step`            | `{ sequence, label, toolName, status, entryIds, durationMs }`, once each step is saved                                                   |
+| `text`            | `{ text }`, a piece of the answer                                                                                                        |
+| `approval_needed` | `{ id, toolName, title }`, a risky action is waiting: show a card                                                                        |
+| `done`            | `{ runId, status, answer, rounds, usage, pendingActions, error? }`, last. `usage` has input, cached and output tokens and `costMicroAud` |
+| `error`           | `{ message }`, something broke after the stream started                                                                                  |
+
+Before the stream starts it answers with JSON instead: **400** for a bad body or an empty prompt,
+**401** signed out, **404** "That Space can't be found." (missing, deleted or not yours), **503** no
+`AGENTAUS_API_KEY`. The shapes are `devAgentRequestSchema` and `devAgentEventSchemas` in
+`packages/shared/src/dev-agent.ts`.
+
+### `GET /api/dev/actions?spaceId=…`
+
+The approval cards still waiting in one of your Spaces: `{ "actions": [{ id, toolName, title }] }`.
+Someone else's Space gives an empty list.
+
+### `POST /api/dev/actions/:id`
+
+Answer a card: `{ "decision": "approve" }` or `{ "decision": "reject" }`. Returns
+`{ id, status, title, message, entryIds }`, with `status` `approved`, `rejected` or `failed` (approved,
+but the tool couldn't run, for example the entry was already gone). **404** if it isn't yours,
+**409** "That action is already approved." if it was decided before.
+
 ## Trying it in Postman
 
 1. Make a collection with a variable `base` = `http://localhost:8080`.

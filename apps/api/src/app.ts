@@ -1,8 +1,10 @@
+import type { AgentausClient } from "@fincanvas/agent";
 import type { Db } from "@fincanvas/db";
 import { toNodeHandler } from "better-auth/node";
 import express, { type ErrorRequestHandler } from "express";
 import { createApiAgentausClient } from "./agentaus";
 import type { Auth } from "./auth";
+import { devAgentRouter } from "./dev/agent";
 import { devHelloRouter } from "./dev/hello";
 import type { Env } from "./env";
 import { healthRouter } from "./routes/health";
@@ -14,6 +16,8 @@ export interface AppServices {
   auth?: Auth;
   /** The database. Undefined when DATABASE_URL isn't set. */
   db?: Db;
+  /** The Agentaus client. Built from the env when not given; tests pass a fake. */
+  agentaus?: AgentausClient;
 }
 
 /**
@@ -44,7 +48,9 @@ export function createApp(env: Env, services: AppServices = {}) {
   app.use("/api", meRouter(services.auth, services.db));
 
   if (env.ENABLE_DEV_ROUTES) {
-    app.use("/api/dev", devHelloRouter(createApiAgentausClient(env)));
+    const agentaus = services.agentaus ?? createApiAgentausClient(env);
+    app.use("/api/dev", devHelloRouter(agentaus));
+    app.use("/api/dev", devAgentRouter(services.auth, services.db, agentaus));
   }
 
   // Unknown /api routes get JSON, not Express's HTML page.
