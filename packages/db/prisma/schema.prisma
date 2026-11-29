@@ -769,27 +769,33 @@ enum MemoryKind {
 /// One prompt and everything the AI did for it. The live feed (Phase 3) shows its steps,
 /// and every figure the AI shows can be traced through them to the rows it came from.
 model AgentRun {
-  id           String     @id @default(uuid(7)) @db.Uuid
-  spaceId      String     @map("space_id") @db.Uuid
+  id                String     @id @default(uuid(7)) @db.Uuid
+  spaceId           String     @map("space_id") @db.Uuid
   /// The person who asked. Null for runs an automation started.
-  userId       String?    @map("user_id") @db.Uuid
-  trigger      RunTrigger
+  userId            String?    @map("user_id") @db.Uuid
+  trigger           RunTrigger
   /// The automation that started it, when trigger is "automation".
-  automationId String?    @map("automation_id") @db.Uuid
-  prompt       String
-  status       RunStatus  @default(running)
-  startedAt    DateTime   @default(now()) @map("started_at") @db.Timestamptz(3)
-  finishedAt   DateTime?  @map("finished_at") @db.Timestamptz(3)
-  /// Token counts from Agentaus. Reasoning tokens are counted as output.
-  inputTokens  Int        @default(0) @map("input_tokens")
-  outputTokens Int        @default(0) @map("output_tokens")
+  automationId      String?    @map("automation_id") @db.Uuid
+  prompt            String
+  status            RunStatus  @default(running)
+  startedAt         DateTime   @default(now()) @map("started_at") @db.Timestamptz(3)
+  finishedAt        DateTime?  @map("finished_at") @db.Timestamptz(3)
+  /// Token counts from Agentaus, added up over every call in the run. Reasoning tokens are
+  /// counted as output.
+  inputTokens       Int        @default(0) @map("input_tokens")
+  /// The part of inputTokens Agentaus served from its cache (priced lower, $0 today).
+  cachedInputTokens Int        @default(0) @map("cached_input_tokens")
+  outputTokens      Int        @default(0) @map("output_tokens")
+  /// PROMPT_VERSION from @fincanvas/engine when the run started, so a change in answers can be
+  /// traced to a change in the system prompt. Null for runs made before it was recorded.
+  promptVersion     Int?       @map("prompt_version")
   /// What the run cost, in micro-dollars (1,000,000 = AUD $1.00): one call costs a fraction
   /// of a cent, so cents are too coarse. Calculated by costMicroAud in @fincanvas/agent.
-  costMicroAud Int        @default(0) @map("cost_micro_aud")
+  costMicroAud      Int        @default(0) @map("cost_micro_aud")
   /// What went wrong, in plain English, when status is "failed".
-  error        String?
-  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  error             String?
+  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   space      Space       @relation(fields: [spaceId], references: [id], onDelete: Cascade)
   user       User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
@@ -953,4 +959,3 @@ model Verification {
   @@index([identifier])
   @@map("verifications")
 }
-

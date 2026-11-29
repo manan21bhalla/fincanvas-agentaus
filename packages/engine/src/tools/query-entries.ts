@@ -1,7 +1,15 @@
 import type { Prisma } from "@fincanvas/db";
 import { formatAud, sumCents } from "@fincanvas/shared";
 import { z } from "zod";
-import { fromIsoDate, isoDate, MAX_EXAMPLE_ROWS, nameField, sameName, toIsoDate } from "./fields";
+import {
+  fromIsoDate,
+  isoDate,
+  MAX_EXAMPLE_ROWS,
+  nameField,
+  periodLabel,
+  sameName,
+  toIsoDate,
+} from "./fields";
 import { entrySelect, entryView, findContact, type EntryRow } from "./records";
 import { defineTool, ToolInputError } from "./tool";
 
@@ -111,6 +119,11 @@ export const queryEntries = defineTool({
   description:
     "Total this Space's income, expenses or transfers for a date range, optionally filtered and grouped. Returns exact totals: quote them as given.",
   input,
+  label(q) {
+    const what = { income: "income", expense: "spending", transfer: "transfers" }[q.type];
+    const filter = q.categories?.length ? ` on ${q.categories.join(", ")}` : "";
+    return `Pulling ${what}${filter} for ${periodLabel(q.from, q.to)}`;
+  },
   async run(ctx, q) {
     const where: Prisma.EntryWhereInput = {
       spaceId: ctx.spaceId,

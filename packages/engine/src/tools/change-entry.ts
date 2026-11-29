@@ -55,6 +55,7 @@ export const updateEntry = defineTool({
   name: "update_entry",
   description: "Fix one entry in this Space: only the fields given change.",
   input: updateInput,
+  label: () => "Updating an entry",
   async run(ctx, change) {
     const updated = await ctx.db.$transaction(async (tx) => {
       const before = await findEntry(tx, ctx, change.entry_id);
@@ -113,6 +114,7 @@ export const deleteEntry = defineTool({
   name: "delete_entry",
   description: "Remove one entry from this Space. It stays in the history and can be restored.",
   input: z.strictObject({ entry_id: entryId }),
+  label: () => "Deleting an entry",
   async run(ctx, { entry_id }) {
     const deleted = await ctx.db.$transaction(async (tx) => {
       const before = await findEntry(tx, ctx, entry_id);

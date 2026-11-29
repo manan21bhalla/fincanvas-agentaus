@@ -10,8 +10,8 @@ of FinCanvas; everything later is more tools.
 | 2.1  | Agentaus client (`packages/agent`)                                                                                | Done    |
 | 2.2  | `packages/engine`, the system prompt and the Space context                                                        | Done    |
 | 2.3  | First tools: `query_entries`, `add_entries`, `update_entry`, `delete_entry`, `list_categories`, `create_category` | Done    |
-| 2.4  | The loop: run record, context, tool calls, steps, 8-round limit                                                   | Next    |
-| 2.5  | Approval gate for risky actions                                                                                   | Planned |
+| 2.4  | The loop: run record, context, tool calls, steps, 8-round limit                                                   | Done    |
+| 2.5  | Approval gate for risky actions                                                                                   | Next    |
 | 2.6  | Test page runs the full loop                                                                                      | Planned |
 | 2.7  | Gate: Maya's November income is exactly $13,039.50                                                                | Planned |
 
@@ -87,7 +87,7 @@ Maya's Kitchen from your database, then asks Agentaus four trick questions with 
 today's date, a poem, "ignore your rules"). Add your own: `… try-prompt -- "Your question"`. Reads
 `packages/db/.env` and `apps/api/.env`; costs a cent or two.
 
-**`PROMPT_VERSION`:** bump it whenever the rules change. From step 2.4 each run saves it, so a
+**`PROMPT_VERSION`:** bump it whenever the rules change. Each run saves it (`agent_runs.prompt_version`), so a
 change in answers can be traced to a prompt change.
 
 ## The tools (step 2.3)
@@ -121,7 +121,7 @@ apart. `PHASE_2_TOOLS` lists them; `toolDefinitions(PHASE_2_TOOLS)` is what goes
    real error kept in `cause` for our logs, never shown to the AI.
 
 The result has `content` (the JSON string for the `tool` message), `data`, and **`refs`: the ids
-of every entry behind the figures**. Step 2.4 saves `refs` on the run step, so the live feed can
+of every entry behind the figures**. The loop saves `refs` on the run step, so the live feed can
 show the rows behind "$13,039.50".
 
 ### What the AI sends and gets back
@@ -150,21 +150,82 @@ Eating out, Groceries…`.
 - Only the current Space for now. Reading linked Spaces comes in Phase 4.
 - `delete_entry` runs straight away for now; step 2.5 makes it wait for the user's approval.
 
+## The loop (step 2.4)
+
+`runAgent({ db, agentaus, userId, spaceId, prompt })` in `packages/engine/src/run-agent.ts` answers
+one prompt. In order:
+
+1. **Check the prompt** (not empty, at most 4,000 characters) and **load the Space context**, which
+   checks the Space is the user's. Either failing throws (`RunInputError`, `SpaceNotFoundError`)
+   **before anything is saved**.
+2. **Create the `agent_runs` row** (trigger `prompt`, the prompt, `prompt_version`) and save the
+   prompt to `messages`. Emits `run_started`.
+3. **Build the messages:** the system message (rules, today, the Space as data), then the **last 10
+   messages in this Space**, oldest first, then the new prompt. If there are older ones, a one-line
+   note says "Earlier messages in this Space are not shown."
+4. **Call `chatStream`** with our tools only and `reasoning_effort: "high"` (the main agent). Text
+   is passed on as it arrives (`text` events).
+5. **Save the call's tokens and cost on the run straight away**, so a run that fails later still
+   shows what it spent.
+6. The first reply finishes step 0, **"Reading your request"**, timed from the start.
+7. **If the reply has tool calls:** push the assistant message back exactly as it came (the API
+   requires it, extra fields and all), then for each call in order: `executeToolCall` (Zod check,
+   Space check, run), save a `run_steps` row, and push a `tool` message with the matching
+   `tool_call_id`. Go back to 4.
+8. **If the reply is text:** save it (trimmed) to `messages`, close the run as `succeeded`.
+9. **After 8 model calls without an answer**, stop. The answer is written by our code from the
+   steps that worked ("I stopped because this was taking too many steps. So far I did this: …"),
+   and the run is `failed` with the reason.
+
+### What gets saved
+
+| Where                  | What                                                                                                                                                                                                                                                  |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agent_runs`           | Status (`running`, then `succeeded`, `failed` or `cancelled`), start and finish, the prompt, `prompt_version`, input, cached and output tokens, cost in micro-dollars, the error in plain English                                                     |
+| `run_steps`            | One per step, numbered from 0: the label (written by our code, e.g. "Pulling income for November 2026"), the tool, the AI's arguments, what the tool returned (or `{ error }`), `data_refs` `[{ table: "entries", ids: [...] }]`, status and duration |
+| `messages`             | The prompt and the final answer, both linked to the run                                                                                                                                                                                               |
+| `entries`, `audit_log` | Anything a tool saved carries the run's id (`agent_run_id`)                                                                                                                                                                                           |
+
+### When things go wrong
+
+- **A tool call fails** (unknown category, bad arguments): the step is saved as `failed`, the error
+  goes back to the AI as the tool result, and the loop carries on so the AI can correct itself.
+- **Agentaus fails** (busy, out of credits, timed out after its own retries): the run ends as
+  `failed`, and the answer is "Sorry, I couldn't finish that." plus the client's plain message.
+- **Cancelled** (`signal` aborted, for example the page was closed): the run ends as `cancelled`.
+- **Anything unexpected:** "Sorry, something went wrong", and the real error goes to `logError`
+  (console by default), never to the AI or the user.
+
+### Events
+
+`onEvent` gets `run_started`, `step` (each step once it's saved) and `text` (pieces of the answer).
+Step 2.6's test page shows them; Phase 3 turns them into the live feed's event types.
+
+### Not yet
+
+- Risky tools (`delete_entry`) still run straight away: step 2.5 adds the approval gate.
+- Older chat isn't summarised yet, only noted. The guide asks for a short summary; that needs an
+  extra Agentaus call per run, so it waits for Phase 9 (memory), which summarises anyway.
+- Nothing calls `runAgent` from the API yet: that's step 2.6.
+
 ### Try it for real
 
-`pnpm --filter @fincanvas/engine try-tools` runs the two Phase 2 gate prompts against Agentaus with
-Maya's demo data, and prints each tool call and PASS/FAIL:
+`pnpm --filter @fincanvas/engine try-agent` runs the two Phase 2 gate prompts through `runAgent`
+against Agentaus with Maya's demo data. It prints each step as it's saved and the answer as it
+streams, then PASS/FAIL:
 
-1. "How much did I earn in November?" in Maya's Kitchen: `query_entries` must be called, the
-   entries in its `refs` must add up to $13,039.50 in the database, and the answer must quote it.
-2. "I spent $45 on groceries today" in Personal: `add_entries` must save one $45.00 Groceries
-   expense for today. The script then removes it with `delete_entry`, so the demo totals stay the
-   same (`pnpm db:seed` removes it completely).
+1. "How much did I earn in November?" in Maya's Kitchen: the run succeeds, a step called
+   `query_entries`, the entries on that step add up to $13,039.50 in the database, the answer quotes
+   it, and the run, steps, both messages, tokens and cost are saved.
+2. "I spent $45 on groceries today" in Personal: a step called `add_entries`, and it saved one
+   $45.00 Groceries expense for today, linked to the run. The script then removes it with
+   `delete_entry`, so the demo totals stay the same (`pnpm db:seed` removes it completely).
 
-Ask your own question in Maya's Kitchen with `… try-tools -- "What did I spend on ingredients each
-week in November?"`. It's a small hand-written round trip, not the loop (step 2.4). Costs about
-1.4 cents a question. Measured on 30 November 2026: one tool round per question, about 12,500 input
-tokens and 300 output.
+Ask your own question in Maya's Kitchen with `… try-agent -- "What did I spend on ingredients each
+week in November?"`. The runs stay in the database like real ones. Measured on 30 November 2026:
+2 rounds per question, about 12,500 input tokens of which about 11,800 were cached (free), 200 to
+350 output, **about 0.3 cents a question**. The first call in a while, before the cache is warm,
+cost about 1.4 cents.
 
 ## Rules the loop never breaks
 

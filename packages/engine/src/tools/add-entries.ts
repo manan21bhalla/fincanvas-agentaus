@@ -1,5 +1,5 @@
 import type { Prisma } from "@fincanvas/db";
-import { gstFromInclusive } from "@fincanvas/shared";
+import { formatAud, gstFromInclusive } from "@fincanvas/shared";
 import { z } from "zod";
 import { amountField, descriptionField, fromIsoDate, isoDate, nameField } from "./fields";
 import {
@@ -38,6 +38,13 @@ export const addEntries = defineTool({
   name: "add_entries",
   description: "Save one or more income or expense entries in this Space.",
   input,
+  label({ entries }) {
+    const [first] = entries;
+    if (entries.length === 1 && first) {
+      return `Saving ${first.category ?? first.description}, ${formatAud(first.amount)}`;
+    }
+    return `Saving ${entries.length} entries`;
+  },
   async run(ctx, { entries }) {
     const space = await ctx.db.space.findUniqueOrThrow({
       where: { id: ctx.spaceId },

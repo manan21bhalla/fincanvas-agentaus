@@ -4,3 +4,12 @@ export { loadSpaceContext, MAX_MEMORY_FACTS, SpaceNotFoundError } from "./space-
 export type { SpaceContext } from "./space-context";
 export { asData, buildSystemMessage, PROMPT_VERSION, SYSTEM_RULES } from "./system-prompt";
 export * from "./tools/index";
+export {
+  FIRST_STEP_LABEL,
+  HISTORY_MESSAGES,
+  MAX_PROMPT_LENGTH,
+  MAX_ROUNDS,
+  runAgent,
+  RunInputError,
+} from "./run-agent";
+export type { RunAgentOptions, RunEvent, RunResult, RunStepView, RunUsage } from "./run-agent";

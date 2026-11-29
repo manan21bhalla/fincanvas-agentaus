@@ -55,6 +55,17 @@ that creates the table. Prisma leaves them alone afterwards. Postgres refuses, f
 
 Every foreign key has an index, and a test fails if a new one doesn't.
 
+### AI records
+
+- `agent_runs`: one per prompt. Status, the prompt, `prompt_version` (the system prompt it used),
+  `input_tokens`, `cached_input_tokens` (the part served from Agentaus's cache, $0 today),
+  `output_tokens`, and `cost_micro_aud` (1,000,000 = $1.00), all added up over the run's calls.
+- `run_steps`: each step, numbered from 0, with its label, tool, input, output and `data_refs`
+  (`[{ "table": "entries", "ids": [...] }]`, the rows behind it).
+- `messages`: each Space's chat, the prompt and answer of each run.
+
+See [the agent loop](internals/agent-loop.md#the-loop-step-24) for how they're written.
+
 ## Changing the schema
 
 1. Edit `prisma/schema.prisma`.

@@ -12,7 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "try-prompt": "tsx --env-file-if-exists=../db/.env --env-file-if-exists=../../apps/api/.env scripts/try-prompt.ts",
-    "try-tools": "tsx --env-file-if-exists=../db/.env --env-file-if-exists=../../apps/api/.env scripts/try-tools.ts"
+    "try-agent": "tsx --env-file-if-exists=../db/.env --env-file-if-exists=../../apps/api/.env scripts/try-agent.ts"
   },
   "dependencies": {
     "@fincanvas/agent": "workspace:*",

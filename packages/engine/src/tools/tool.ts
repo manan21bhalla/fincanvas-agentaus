@@ -28,6 +28,11 @@ export interface Tool<S extends z.ZodType = z.ZodType, T = unknown> {
   description: string;
   /** Strict: unknown fields are rejected. The JSON schema the AI sees is made from this. */
   input: S;
+  /**
+   * The run step's plain-English label, from the checked input: "Pulling income for November
+   * 2026". Written in code, never by the AI. Phase 3 turns these into the live feed.
+   */
+  label(input: z.output<S>): string;
   run(ctx: ToolContext, input: z.output<S>): Promise<ToolOutput<T>>;
 }
 
@@ -79,6 +84,8 @@ export type ToolCallResult =
   | {
       ok: true;
       name: string;
+      /** The step label for the live feed. */
+      label: string;
       input: unknown;
       data: unknown;
       refs: string[];
@@ -88,6 +95,7 @@ export type ToolCallResult =
   | {
       ok: false;
       name: string;
+      label: string;
       /** The parsed arguments, when they could be read. */
       input?: unknown;
       /** What the AI is told. Never includes internal details. */
@@ -99,11 +107,15 @@ export type ToolCallResult =
 
 function failure(
   name: string,
+  label: string,
   error: string,
   extra: { input?: unknown; cause?: unknown } = {},
 ): ToolCallResult {
-  return { ok: false, name, error, content: JSON.stringify({ error }), ...extra };
+  return { ok: false, name, label, error, content: JSON.stringify({ error }), ...extra };
 }
+
+/** The label when the input couldn't be read, so there's nothing to describe. */
+const fallbackLabel = (name: string) => `Trying ${name.replace(/_/g, " ")}`;
 
 /**
  * Run one tool call from the AI: find the tool, read and check its arguments with Zod, check the
@@ -119,6 +131,7 @@ export async function executeToolCall(
   if (!tool) {
     return failure(
       call.name,
+      fallbackLabel(call.name),
       `Unknown tool "${call.name}". Available: ${tools.map((t) => t.name).join(", ")}.`,
     );
   }
@@ -127,33 +140,48 @@ export async function executeToolCall(
   try {
     raw = call.arguments.trim() === "" ? {} : JSON.parse(call.arguments);
   } catch {
-    return failure(tool.name, "The arguments were not valid JSON. Send a JSON object.");
+    return failure(
+      tool.name,
+      fallbackLabel(tool.name),
+      "The arguments were not valid JSON. Send a JSON object.",
+    );
   }
 
   const parsed = tool.input.safeParse(raw);
   if (!parsed.success) {
-    return failure(tool.name, `Invalid arguments:\n${z.prettifyError(parsed.error)}`, {
-      input: raw,
-    });
+    return failure(
+      tool.name,
+      fallbackLabel(tool.name),
+      `Invalid arguments:\n${z.prettifyError(parsed.error)}`,
+      { input: raw },
+    );
   }
 
+  const label = tool.label(parsed.data);
   try {
     await assertSpaceAccess(ctx);
     const output = await tool.run(ctx, parsed.data);
     return {
       ok: true,
       name: tool.name,
+      label,
       input: raw,
       data: output.data,
       refs: output.refs,
       content: JSON.stringify(output.data),
     };
   } catch (err) {
-    if (err instanceof ToolInputError) return failure(tool.name, err.message, { input: raw });
-    return failure(tool.name, `Something went wrong running ${tool.name}. Try again later.`, {
-      input: raw,
-      cause: err,
-    });
+    if (err instanceof ToolInputError)
+      return failure(tool.name, label, err.message, { input: raw });
+    return failure(
+      tool.name,
+      label,
+      `Something went wrong running ${tool.name}. Try again later.`,
+      {
+        input: raw,
+        cause: err,
+      },
+    );
   }
 }
 

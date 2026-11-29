@@ -47,3 +47,27 @@ export function fromIsoDate(isoDate: string): Date {
 export function sameName(a: string, b: string): boolean {
   return a.trim().toLocaleLowerCase("en-AU") === b.trim().toLocaleLowerCase("en-AU");
 }
+
+const shortDate = new Intl.DateTimeFormat("en-AU", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+const monthYear = new Intl.DateTimeFormat("en-AU", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/** A date range in words, for step labels: "November 2026", "30 Nov 2026", "1 Nov 2026 to 15 Nov 2026". */
+export function periodLabel(from: string, to: string): string {
+  const start = fromIsoDate(from);
+  const end = fromIsoDate(to);
+  if (from === to) return shortDate.format(start);
+  const lastOfMonth = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0));
+  if (from.endsWith("-01") && end.getTime() === lastOfMonth.getTime()) {
+    return monthYear.format(start);
+  }
+  return `${shortDate.format(start)} to ${shortDate.format(end)}`;
+}
