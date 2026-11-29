@@ -12,6 +12,11 @@ export interface ToolContext {
   spaceId: string;
   /** The agent run making the call (from step 2.4), saved on new entries and audit rows. */
   agentRunId: string | null;
+  /**
+   * True only when the user has approved this exact call (`decideAction`), so a
+   * needs-approval tool runs instead of waiting. The AI can never set it.
+   */
+  approved?: boolean;
 }
 
 /** What a tool's code returns: data for the AI, and the ids of the rows behind any figure. */
@@ -33,6 +38,17 @@ export interface Tool<S extends z.ZodType = z.ZodType, T = unknown> {
    * 2026". Written in code, never by the AI. Phase 3 turns these into the live feed.
    */
   label(input: z.output<S>): string;
+  /**
+   * "safe" tools run straight away (read, draft, file). "needs_approval" tools (send, delete,
+   * schedule) only run once the user says yes: until then the call is saved as a pending action.
+   */
+  risk: "safe" | "needs_approval";
+  /**
+   * For needs_approval tools: what the approval card asks, from the checked input, e.g.
+   * "Delete Groceries, $45.00 on 30 Nov 2026". Also checks the call could run (the entry
+   * exists), throwing ToolInputError if not, so the user is never asked to approve a mistake.
+   */
+  confirm?(ctx: ToolContext, input: z.output<S>): Promise<string>;
   run(ctx: ToolContext, input: z.output<S>): Promise<ToolOutput<T>>;
 }
 
@@ -91,6 +107,8 @@ export type ToolCallResult =
       refs: string[];
       /** The text for the `tool` message sent back to Agentaus. */
       content: string;
+      /** Set when the call was held for the user's approval instead of run. */
+      pendingAction?: PendingActionView;
     }
   | {
       ok: false;
@@ -104,6 +122,14 @@ export type ToolCallResult =
       /** The underlying error, for our logs, when something unexpected broke. */
       cause?: unknown;
     };
+
+/** A held call, as the approval card needs it. */
+export interface PendingActionView {
+  id: string;
+  toolName: string;
+  /** What the card asks: "Delete Groceries, $45.00 on 30 Nov 2026". */
+  title: string;
+}
 
 function failure(
   name: string,
@@ -160,6 +186,9 @@ export async function executeToolCall(
   const label = tool.label(parsed.data);
   try {
     await assertSpaceAccess(ctx);
+    if (tool.risk === "needs_approval" && !ctx.approved) {
+      return await holdForApproval(tool, ctx, raw, parsed.data);
+    }
     const output = await tool.run(ctx, parsed.data);
     return {
       ok: true,
@@ -183,6 +212,47 @@ export async function executeToolCall(
       },
     );
   }
+}
+
+/**
+ * Don't run a risky call: save it as a pending action and tell the AI it's waiting, so it can
+ * finish its reply without claiming it's done.
+ */
+async function holdForApproval(
+  tool: Tool,
+  ctx: ToolContext,
+  raw: unknown,
+  input: unknown,
+): Promise<ToolCallResult> {
+  if (!tool.confirm) throw new Error(`${tool.name} needs approval but has no confirm()`);
+  // First: could it run at all? A mistake goes back to the AI, never onto an approval card.
+  const title = await tool.confirm(ctx, input);
+  if (!ctx.agentRunId) throw new Error(`${tool.name} needs approval, which needs an agent run`);
+  const action = await ctx.db.pendingAction.create({
+    data: {
+      spaceId: ctx.spaceId,
+      agentRunId: ctx.agentRunId,
+      toolName: tool.name,
+      input: raw as object,
+      title,
+    },
+    select: { id: true },
+  });
+  const data = {
+    status: "waiting_for_approval",
+    action: title,
+    note: "Nothing has happened yet. The user sees an approval card for this. Tell them it's waiting for their approval; don't say it's done.",
+  };
+  return {
+    ok: true,
+    name: tool.name,
+    label: `Asking you to approve: ${title}`,
+    input: raw,
+    data,
+    refs: [],
+    content: JSON.stringify(data),
+    pendingAction: { id: action.id, toolName: tool.name, title },
+  };
 }
 
 /**

@@ -9,6 +9,7 @@ export const listCategories = defineTool({
   name: "list_categories",
   description: "List this Space's categories, with how many entries each has.",
   input: z.strictObject({ kind: kind.optional().describe("Only income or only expense") }),
+  risk: "safe",
   label: () => "Checking your categories",
   async run(ctx, q) {
     const categories = await ctx.db.category.findMany({
@@ -46,6 +47,7 @@ export const createCategory = defineTool({
     name: nameField.max(40).describe('Short and plain, e.g. "Groceries" or "Tutoring"'),
     kind,
   }),
+  risk: "safe",
   label: ({ name }) => `Adding the ${name} category`,
   async run(ctx, { name, kind }) {
     return ctx.db.$transaction(async (tx) => {

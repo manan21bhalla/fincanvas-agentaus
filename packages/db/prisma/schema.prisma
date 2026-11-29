@@ -51,11 +51,13 @@ model User {
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  spaces    Space[]
-  auditLog  AuditLog[]
-  agentRuns AgentRun[]
-  sessions  Session[]
-  accounts  Account[]
+  spaces         Space[]
+  auditLog       AuditLog[]
+  agentRuns      AgentRun[]
+  /// Approvals this person decided.
+  decidedActions PendingAction[]
+  sessions       Session[]
+  accounts       Account[]
 
   @@map("users")
 }
@@ -94,27 +96,28 @@ model Space {
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
 
-  owner         User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  owner          User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   /// Spaces this Space may read (an Overview links to the Spaces it combines).
-  linksOut      SpaceLink[]        @relation("LinkFrom")
+  linksOut       SpaceLink[]        @relation("LinkFrom")
   /// Spaces that may read this one.
-  linksIn       SpaceLink[]        @relation("LinkTo")
-  categories    Category[]
-  contacts      Contact[]
-  entries       Entry[]
-  auditLog      AuditLog[]
-  documents     Document[]
-  folders       Folder[]
-  boards        Board[]
-  chartRecipes  ChartRecipe[]
+  linksIn        SpaceLink[]        @relation("LinkTo")
+  categories     Category[]
+  contacts       Contact[]
+  entries        Entry[]
+  auditLog       AuditLog[]
+  documents      Document[]
+  folders        Folder[]
+  boards         Board[]
+  chartRecipes   ChartRecipe[]
   /// Chart recipes (in this or another Space) that read this Space.
-  readByRecipes ChartRecipeSpace[]
-  goals         Goal[]
-  tasks         Task[]
-  automations   Automation[]
-  memories      Memory[]
-  agentRuns     AgentRun[]
-  messages      Message[]
+  readByRecipes  ChartRecipeSpace[]
+  goals          Goal[]
+  tasks          Task[]
+  automations    Automation[]
+  memories       Memory[]
+  agentRuns      AgentRun[]
+  messages       Message[]
+  pendingActions PendingAction[]
 
   // A user's Spaces.
   @@index([ownerId])
@@ -797,16 +800,17 @@ model AgentRun {
   createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  space      Space       @relation(fields: [spaceId], references: [id], onDelete: Cascade)
-  user       User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
-  automation Automation? @relation(fields: [automationId], references: [id], onDelete: SetNull)
-  steps      RunStep[]
-  messages   Message[]
-  entries    Entry[]
-  documents  Document[]
-  tasks      Task[]
-  memories   Memory[]
-  auditLog   AuditLog[]
+  space          Space           @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  user           User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  automation     Automation?     @relation(fields: [automationId], references: [id], onDelete: SetNull)
+  steps          RunStep[]
+  messages       Message[]
+  entries        Entry[]
+  documents      Document[]
+  tasks          Task[]
+  memories       Memory[]
+  auditLog       AuditLog[]
+  pendingActions PendingAction[]
 
   // A Space's run history, newest first, and an automation's runs.
   @@index([spaceId, startedAt])
@@ -895,6 +899,52 @@ enum MessageRole {
   assistant
 
   @@map("message_role")
+}
+
+/// A risky tool call the AI made that waits for the user to say yes (step 2.5): deleting,
+/// sending, scheduling. Nothing happens until the user approves it; then our code runs the tool
+/// with the same arguments, checked again, and records the result here and as a run step.
+model PendingAction {
+  id          String              @id @default(uuid(7)) @db.Uuid
+  spaceId     String              @map("space_id") @db.Uuid
+  /// The run whose AI asked for it.
+  agentRunId  String              @map("agent_run_id") @db.Uuid
+  toolName    String              @map("tool_name")
+  /// The AI's arguments, exactly as sent. Checked again before the tool runs.
+  input       Json
+  /// What the approval card asks, written by our code: "Delete Groceries, $45.00 on 30 Nov 2026".
+  title       String
+  status      PendingActionStatus @default(pending)
+  /// What the tool returned once approved, or { "error": ... } if it failed then.
+  result      Json?
+  decidedAt   DateTime?           @map("decided_at") @db.Timestamptz(3)
+  /// Who approved or rejected it.
+  decidedById String?             @map("decided_by_id") @db.Uuid
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  space     Space    @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  agentRun  AgentRun @relation(fields: [agentRunId], references: [id], onDelete: Cascade)
+  decidedBy User?    @relation(fields: [decidedById], references: [id], onDelete: SetNull)
+
+  // "What's waiting in this Space?" (the approval cards), and a run's actions.
+  @@index([spaceId, status])
+  @@index([agentRunId])
+  @@index([decidedById])
+  @@map("pending_actions")
+}
+
+enum PendingActionStatus {
+  /// Waiting for the user.
+  pending
+  /// The user said yes and the tool ran.
+  approved
+  /// The user said no. Nothing happened.
+  rejected
+  /// The user said yes but the tool failed (for example the entry was already gone).
+  failed
+
+  @@map("pending_action_status")
 }
 
 // ---------------------------------------------------------------------------

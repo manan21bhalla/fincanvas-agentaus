@@ -45,12 +45,12 @@ never use the demo data, because the Phase 1 check re-seeds it while other packa
 
 Not part of `pnpm check`: they cost a little credit and need your own key in `apps/api/.env`.
 
-| Command                                      | What it checks                                                                                           |
-| -------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `pnpm --filter agentaus-check check`         | The raw Agentaus API: key, plain call, tool round trip                                                   |
-| `pnpm --filter agent-live-check check`       | `packages/agent`: `chat`, `chatStream`, `extract`                                                        |
-| `pnpm --filter @fincanvas/engine try-prompt` | The system prompt's rules hold, with no tools                                                            |
-| `pnpm --filter @fincanvas/engine try-agent`  | The agent loop with Maya's data: November income and "$45 on groceries", saved runs and steps, PASS/FAIL |
+| Command                                      | What it checks                                                                                                            |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm --filter agentaus-check check`         | The raw Agentaus API: key, plain call, tool round trip                                                                    |
+| `pnpm --filter agent-live-check check`       | `packages/agent`: `chat`, `chatStream`, `extract`                                                                         |
+| `pnpm --filter @fincanvas/engine try-prompt` | The system prompt's rules hold, with no tools                                                                             |
+| `pnpm --filter @fincanvas/engine try-agent`  | The agent loop with Maya's data: November income, "$45 on groceries", and deleting it through an approval card, PASS/FAIL |
 
 Login tests run twice: once with Better Auth's in-memory database (no Postgres needed, so they
 run everywhere), and once against Postgres to check the real tables.

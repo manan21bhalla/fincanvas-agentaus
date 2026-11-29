@@ -27,4 +27,4 @@ export {
   toolDefinitions,
   toolParameters,
 } from "./tool";
-export type { Tool, ToolCallResult, ToolContext, ToolOutput } from "./tool";
+export type { PendingActionView, Tool, ToolCallResult, ToolContext, ToolOutput } from "./tool";

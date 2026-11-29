@@ -1,13 +1,16 @@
 /**
- * Real-world check of the agent loop (steps 2.3 and 2.4): runs `runAgent` against Agentaus with
+ * Real-world check of the agent loop (steps 2.3 to 2.5): runs `runAgent` against Agentaus with
  * Maya's demo data, prints each step as it's saved and the answer as it streams, then checks the
- * two prompts from the Phase 2 gate:
+ * two prompts from the Phase 2 gate, and the approval gate:
  *
  *   1. "How much did I earn in November?" in Maya's Kitchen must come back as exactly $13,039.50,
  *      worked out by query_entries, with the run, its steps, tokens and cost saved.
  *   2. "I spent $45 on groceries today" in Maya's Personal Space must save one $45.00 Groceries
- *      expense, linked to the run. The script then deletes it again with delete_entry (soft
- *      delete, so the demo totals are unchanged; `pnpm db:seed` removes it completely).
+ *      expense, linked to the run.
+ *   3. "Delete the $45 groceries entry I just added" must NOT delete it: the run waits for
+ *      approval with one card for that entry. The script then approves it (as Maya would), and
+ *      the entry must be gone. This also tidies up: it's a soft delete, so the demo totals are
+ *      unchanged (`pnpm db:seed` removes it completely).
  *
  * Run from the repo root (after seeding):
  *   pnpm --filter @fincanvas/engine try-agent
@@ -20,7 +23,14 @@
 import { AgentausError, createAgentausClient } from "@fincanvas/agent";
 import { createDb } from "@fincanvas/db";
 import { formatAud } from "@fincanvas/shared";
-import { executeToolCall, PHASE_2_TOOLS, runAgent, todayIn, type RunResult } from "../src/index";
+import {
+  decideAction,
+  executeToolCall,
+  PHASE_2_TOOLS,
+  runAgent,
+  todayIn,
+  type RunResult,
+} from "../src/index";
 
 const MAYA_EMAIL = "maya@demo.fincanvas.invalid";
 
@@ -55,6 +65,8 @@ async function ask(userId: string, spaceId: string, prompt: string): Promise<Run
           ? `, ${entryIds.length} ${entryIds.length === 1 ? "entry" : "entries"}`
           : "";
         console.log(`  Step ${sequence}: ${label} (${status}, ${durationMs} ms${rows})`);
+      } else if (event.type === "approval_needed") {
+        console.log(`  APPROVAL CARD: ${event.action.title}?  [Approve] [Cancel]`);
       } else if (event.type === "text") {
         if (!streaming) process.stdout.write("  A: ");
         streaming = true;
@@ -83,7 +95,8 @@ async function savedMatches(result: RunResult): Promise<boolean> {
     include: { _count: { select: { steps: true, messages: true } } },
   });
   return (
-    saved.status === result.status &&
+    saved.status ===
+      (result.status === "awaiting_approval" ? "awaiting_approval" : result.status) &&
     saved.finishedAt !== null &&
     saved._count.steps === result.steps.length &&
     saved._count.messages === 2 &&
@@ -165,14 +178,47 @@ try {
       await savedMatches(spent),
     );
 
-    // Tidy up with the tool itself, so the demo totals stay as the seed made them.
+    console.log(`\n=== 3. Maya's Personal: "Delete the $45 groceries entry I just added"`);
+    const removal = await ask(maya.id, personal.id, "Delete the $45 groceries entry I just added");
+    const card = removal.pendingActions[0];
+    const target = saved[0];
+    allPassed &&= check(
+      "nothing was deleted yet: the run waits with one approval card",
+      removal.status === "awaiting_approval" &&
+        removal.pendingActions.length === 1 &&
+        card?.toolName === "delete_entry" &&
+        Boolean(target) &&
+        (await db.entry.findUniqueOrThrow({ where: { id: target!.id } })).deletedAt === null,
+    );
+    if (card && target) {
+      const decided = await decideAction({
+        db,
+        userId: maya.id,
+        actionId: card.id,
+        decision: "approve",
+      });
+      console.log(`  Maya approves. ${decided.message}`);
+      const after = await db.entry.findUniqueOrThrow({ where: { id: target.id } });
+      allPassed &&= check(
+        "after approval, that exact entry is deleted and the run is finished",
+        decided.status === "approved" &&
+          decided.entryIds.includes(target.id) &&
+          after.deletedAt !== null &&
+          (await db.agentRun.findUniqueOrThrow({ where: { id: removal.runId } })).status ===
+            "succeeded",
+      );
+    }
+
+    // If the AI didn't ask for the right delete, tidy up anyway, so the demo totals stay the same.
     for (const entry of saved) {
-      const removed = await executeToolCall(
+      const still = await db.entry.findUniqueOrThrow({ where: { id: entry.id } });
+      if (still.deletedAt) continue;
+      await executeToolCall(
         PHASE_2_TOOLS,
-        { db, userId: maya.id, spaceId: personal.id, agentRunId: null },
+        { db, userId: maya.id, spaceId: personal.id, agentRunId: null, approved: true },
         { name: "delete_entry", arguments: JSON.stringify({ entry_id: entry.id }) },
       );
-      console.log(`  Tidied up: delete_entry ${removed.ok ? "removed" : "FAILED for"} ${entry.id}`);
+      console.log(`  Tidied up ${entry.id} directly.`);
     }
 
     console.log(

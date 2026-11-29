@@ -9,7 +9,7 @@ import { todayIn } from "./dates";
 import { loadSpaceContext } from "./space-context";
 import { buildSystemMessage, PROMPT_VERSION } from "./system-prompt";
 import { PHASE_2_TOOLS } from "./tools/index";
-import { executeToolCall, toolDefinitions, type Tool } from "./tools/tool";
+import { executeToolCall, toolDefinitions, type PendingActionView, type Tool } from "./tools/tool";
 
 /** Most model calls in one run. Stops a confused AI looping forever and burning credit. */
 export const MAX_ROUNDS = 8;
@@ -54,14 +54,19 @@ export interface RunStepView {
 export type RunEvent =
   | { type: "run_started"; runId: string }
   | { type: "step"; step: RunStepView }
-  | { type: "text"; text: string };
+  | { type: "text"; text: string }
+  /** A risky call is waiting: show its approval card (step 2.5). */
+  | { type: "approval_needed"; action: PendingActionView };
 
 export interface RunResult {
   runId: string;
-  status: "succeeded" | "failed" | "cancelled";
+  /** "awaiting_approval": the AI answered, but an action waits for the user's yes or no. */
+  status: "succeeded" | "awaiting_approval" | "failed" | "cancelled";
   /** What the user is shown. On failure, a plain explanation. */
   answer: string;
   steps: RunStepView[];
+  /** Risky calls held for approval: show a card for each, then call decideAction. */
+  pendingActions: PendingActionView[];
   usage: RunUsage;
   /** Model calls made. */
   rounds: number;
@@ -133,6 +138,7 @@ export async function runAgent(options: RunAgentOptions): Promise<RunResult> {
     costMicroAud: 0,
   };
   const steps: RunStepView[] = [];
+  const pendingActions: PendingActionView[] = [];
   let sequence = 0;
   let rounds = 0;
 
@@ -167,11 +173,22 @@ export async function runAgent(options: RunAgentOptions): Promise<RunResult> {
         data: { spaceId, role: "assistant", content: answer, agentRunId: run.id },
       });
     }
+    // A run that answered but left something waiting stays open until the user decides.
+    if (status === "succeeded" && pendingActions.length) status = "awaiting_approval";
     await db.agentRun.update({
       where: { id: run.id },
       data: { status, finishedAt: new Date(), error: error ?? null },
     });
-    return { runId: run.id, status, answer, steps, usage, rounds, ...(error ? { error } : {}) };
+    return {
+      runId: run.id,
+      status,
+      answer,
+      steps,
+      pendingActions,
+      usage,
+      rounds,
+      ...(error ? { error } : {}),
+    };
   }
 
   const readingStarted = new Date();
@@ -222,6 +239,10 @@ export async function runAgent(options: RunAgentOptions): Promise<RunResult> {
           startedAt,
           { input: result.input, output: result.ok ? result.data : { error: result.error } },
         );
+        if (result.ok && result.pendingAction) {
+          pendingActions.push(result.pendingAction);
+          emit({ type: "approval_needed", action: result.pendingAction });
+        }
         messages.push({ role: "tool", tool_call_id: call.id, content: result.content });
       }
     }

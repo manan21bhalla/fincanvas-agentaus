@@ -99,14 +99,15 @@ The web app never sees them.
 With the demo data seeded (`pnpm db:seed`) and your key in `apps/api/.env`:
 
 ```bash
-pnpm --filter @fincanvas/engine try-agent                  # the two Phase 2 gate prompts, PASS/FAIL
+pnpm --filter @fincanvas/engine try-agent                  # Phase 2 gate prompts + approval card, PASS/FAIL
 pnpm --filter @fincanvas/engine try-agent -- "What did I spend on ingredients each week in November?"
 pnpm --filter @fincanvas/engine try-prompt                 # the system prompt alone, no tools
 ```
 
 `try-agent` runs the real agent loop: it prints each step as it's saved ("Pulling income for
-November 2026"), the answer as it streams, the tokens and the cost (about 0.3 cents a question),
-and saves the run like a real one. See [the agent loop](docs/internals/agent-loop.md) for how it
+November 2026"), any approval card ("Delete Groceries, $45.00 on 30 Nov 2026?"), the answer as it
+streams, the tokens and the cost (about 0.3 to 0.8 cents a question), and saves the run like a real
+one. Risky actions such as deleting never happen until the user approves the card. See [the agent loop](docs/internals/agent-loop.md) for how it
 works and what each tool does.
 
 ### Repo layout

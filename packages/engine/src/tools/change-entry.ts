@@ -1,6 +1,6 @@
 import { gstFromInclusive } from "@fincanvas/shared";
 import { z } from "zod";
-import { amountField, descriptionField, fromIsoDate, isoDate, nameField } from "./fields";
+import { amountField, descriptionField, fromIsoDate, isoDate, nameField, sameName } from "./fields";
 import {
   entrySelect,
   entrySnapshot,
@@ -12,6 +12,13 @@ import {
   type Tx,
 } from "./records";
 import { defineTool, ToolInputError, type ToolContext } from "./tool";
+
+const shortDay = new Intl.DateTimeFormat("en-AU", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
 
 const entryId = z.uuid().describe("The entry's id, from query_entries or add_entries");
 
@@ -55,6 +62,7 @@ export const updateEntry = defineTool({
   name: "update_entry",
   description: "Fix one entry in this Space: only the fields given change.",
   input: updateInput,
+  risk: "safe",
   label: () => "Updating an entry",
   async run(ctx, change) {
     const updated = await ctx.db.$transaction(async (tx) => {
@@ -115,6 +123,16 @@ export const deleteEntry = defineTool({
   description: "Remove one entry from this Space. It stays in the history and can be restored.",
   input: z.strictObject({ entry_id: entryId }),
   label: () => "Deleting an entry",
+  // Deleting can't be undone by the AI, so the user approves it first (step 2.5).
+  risk: "needs_approval",
+  async confirm(ctx, { entry_id }) {
+    const entry = entryView(await findEntry(ctx.db, ctx, entry_id));
+    const what =
+      entry.category && !sameName(entry.category, entry.description)
+        ? `${entry.category}, ${entry.description}`
+        : entry.description;
+    return `Delete ${what}, ${entry.amount} on ${shortDay.format(fromIsoDate(entry.date))}`;
+  },
   async run(ctx, { entry_id }) {
     const deleted = await ctx.db.$transaction(async (tx) => {
       const before = await findEntry(tx, ctx, entry_id);

@@ -11,8 +11,8 @@ of FinCanvas; everything later is more tools.
 | 2.2  | `packages/engine`, the system prompt and the Space context                                                        | Done    |
 | 2.3  | First tools: `query_entries`, `add_entries`, `update_entry`, `delete_entry`, `list_categories`, `create_category` | Done    |
 | 2.4  | The loop: run record, context, tool calls, steps, 8-round limit                                                   | Done    |
-| 2.5  | Approval gate for risky actions                                                                                   | Next    |
-| 2.6  | Test page runs the full loop                                                                                      | Planned |
+| 2.5  | Approval gate for risky actions                                                                                   | Done    |
+| 2.6  | Test page runs the full loop                                                                                      | Next    |
 | 2.7  | Gate: Maya's November income is exactly $13,039.50                                                                | Planned |
 
 ## The plan
@@ -102,7 +102,7 @@ apart. `PHASE_2_TOOLS` lists them; `toolDefinitions(PHASE_2_TOOLS)` is what goes
 | `query_entries`   | Total income, expenses or transfers for a date range; filter by categories, contact, words in the description; group by category, contact, month, week (Monday start) or day | No           |
 | `add_entries`     | Save 1 to 20 income or expense entries. Checks them all first: one mistake saves nothing                                                                                     | Yes          |
 | `update_entry`    | Change only the fields given on one entry                                                                                                                                    | Yes          |
-| `delete_entry`    | Soft-delete one entry (it stays in the history)                                                                                                                              | Yes          |
+| `delete_entry`    | Soft-delete one entry (it stays in the history). **Needs approval** (step 2.5)                                                                                               | Yes          |
 | `list_categories` | The Space's categories, with how many entries each has                                                                                                                       | No           |
 | `create_category` | Add a category; does nothing if it exists, brings back a deleted one                                                                                                         | Yes          |
 
@@ -148,7 +148,7 @@ Eating out, Groceries…`.
 - **Transfers can't be changed or deleted yet:** they're two entries in two Spaces, and changing
   one half would unbalance them.
 - Only the current Space for now. Reading linked Spaces comes in Phase 4.
-- `delete_entry` runs straight away for now; step 2.5 makes it wait for the user's approval.
+- `delete_entry` needs the user's approval before it runs: see [the approval gate](#the-approval-gate-step-25).
 
 ## The loop (step 2.4)
 
@@ -198,34 +198,75 @@ one prompt. In order:
 
 ### Events
 
-`onEvent` gets `run_started`, `step` (each step once it's saved) and `text` (pieces of the answer).
+`onEvent` gets `run_started`, `step` (each step once it's saved), `text` (pieces of the answer)
+and `approval_needed` (a card to show; step 2.5).
 Step 2.6's test page shows them; Phase 3 turns them into the live feed's event types.
 
 ### Not yet
 
-- Risky tools (`delete_entry`) still run straight away: step 2.5 adds the approval gate.
 - Older chat isn't summarised yet, only noted. The guide asks for a short summary; that needs an
   extra Agentaus call per run, so it waits for Phase 9 (memory), which summarises anyway.
 - Nothing calls `runAgent` from the API yet: that's step 2.6.
 
+## The approval gate (step 2.5)
+
+Some tools change things the AI shouldn't be able to do alone: deleting records now, and later
+sending emails and scheduling automations. **The AI can't approve these itself.**
+
+1. **Every tool says its `risk`:** `"safe"` (read, draft, file: runs straight away) or
+   `"needs_approval"` (send, delete, schedule). Today only `delete_entry` needs approval.
+2. **A needs-approval call isn't run.** `executeToolCall` checks the arguments and the Space as
+   usual, then the tool's `confirm()` checks the call could work (the entry exists in this Space;
+   if not, the error goes back to the AI, so nobody is asked to approve a mistake) and writes the
+   card's text in code: "Delete Groceries, $45.00 on 30 Nov 2026". It's saved in `pending_actions`
+   with the AI's exact arguments.
+3. **The AI is told it's waiting:** the tool result is `{ "status": "waiting_for_approval",
+"action": "…", "note": "Nothing has happened yet… don't say it's done." }`, so it finishes its
+   reply honestly ("it's now waiting for your approval on the card").
+4. **The run ends as `awaiting_approval`**, with `pendingActions` in the result and an
+   `approval_needed` event for each card. The step reads "Asking you to approve: …".
+5. **The user decides:** `decideAction({ db, userId, actionId, decision: "approve" | "reject" })`.
+   - **Only the Space's owner** can decide (anyone else gets `ActionNotFoundError`).
+   - **Only one decision ever wins:** it claims the action in one `UPDATE … WHERE status =
+'pending'`, so a double click or a second tab gets `ActionAlreadyDecidedError`.
+   - **Approve** runs the tool with `approved: true` and the same arguments, checked again: if the
+     entry changed or went since, the action is `failed` with the reason. **Reject** runs nothing.
+   - Either way it adds a step to the run ("Approved: …" / "You cancelled: …"), saves the outcome
+     on the action and as an assistant message in the chat ("Done: …", "Cancelled: …") so the AI
+     knows next time, and closes the run as `succeeded` once nothing of it is waiting.
+6. `listPendingActions(db, { userId, spaceId })` gives the cards still waiting in a Space.
+
+Not yet: an **Edit** button on the card (the guide's "Send / Edit / Cancel" is for documents,
+Phase 7), and the later setting to skip the card with a 10-second undo instead.
+
 ### Try it for real
 
-`pnpm --filter @fincanvas/engine try-agent` runs the two Phase 2 gate prompts through `runAgent`
-against Agentaus with Maya's demo data. It prints each step as it's saved and the answer as it
-streams, then PASS/FAIL:
+`pnpm --filter @fincanvas/engine try-agent` runs the two Phase 2 gate prompts and the approval gate
+through `runAgent` against Agentaus with Maya's demo data. It prints each step as it's saved, each
+approval card, and the answer as it streams, then PASS/FAIL:
 
 1. "How much did I earn in November?" in Maya's Kitchen: the run succeeds, a step called
    `query_entries`, the entries on that step add up to $13,039.50 in the database, the answer quotes
    it, and the run, steps, both messages, tokens and cost are saved.
 2. "I spent $45 on groceries today" in Personal: a step called `add_entries`, and it saved one
-   $45.00 Groceries expense for today, linked to the run. The script then removes it with
-   `delete_entry`, so the demo totals stay the same (`pnpm db:seed` removes it completely).
+   $45.00 Groceries expense for today, linked to the run.
+3. "Delete the $45 groceries entry I just added" in Personal: nothing is deleted, and the run waits
+   with one approval card. The script approves it as Maya would, and that exact entry must then be
+   deleted and the run finished. This also tidies up, so the demo totals stay the same (it's a soft
+   delete; `pnpm db:seed` removes it completely).
 
 Ask your own question in Maya's Kitchen with `… try-agent -- "What did I spend on ingredients each
 week in November?"`. The runs stay in the database like real ones. Measured on 30 November 2026:
 2 rounds per question, about 12,500 input tokens of which about 11,800 were cached (free), 200 to
 350 output, **about 0.3 cents a question**. The first call in a while, before the cache is warm,
 cost about 1.4 cents.
+
+**Found by this check (prompt version 2):** asked for November's income, the AI once gave the
+right total and then "broke it down" by adding up the example rows itself, with both subtotals
+wrong ($8,994.60 and $5,590.40 instead of $7,449.60 and $5,589.90). Rule 2 now says never to add
+up, split or compare amounts, not even a tool's example rows, and `query_entries` without
+`group_by` adds a note to the same effect. In 7 runs since, every breakdown came from
+`group_by`, and each figure matched SQL to the cent.
 
 ## Rules the loop never breaks
 

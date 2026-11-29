@@ -136,6 +136,7 @@ describe("executeToolCall checks the AI's arguments before anything runs", () =>
       description: "Always fails",
       input: z.strictObject({}),
       label: () => "Breaking",
+      risk: "safe",
       run: () => Promise.reject(new Error("secret internal detail")),
     });
     // The Space check runs first; let it pass so the tool itself fails.

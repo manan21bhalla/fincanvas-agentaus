@@ -1,11 +1,5 @@
 import { randomUUID } from "node:crypto";
-import {
-  AgentausError,
-  type AgentausClient,
-  type ChatRequest,
-  type StreamEvent,
-  type ToolCall,
-} from "@fincanvas/agent";
+import { AgentausError, type AgentausClient } from "@fincanvas/agent";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   FIRST_STEP_LABEL,
@@ -17,51 +11,12 @@ import {
 } from "../src/run-agent";
 import { SpaceNotFoundError } from "../src/space-context";
 import { PROMPT_VERSION } from "../src/system-prompt";
+import { fakeAgentaus, USAGE } from "./helpers/fake-agentaus";
 import { createTestDb } from "./helpers/test-db";
 
 // The agent loop against a real Postgres, with a scripted fake Agentaus (no credit spent).
 // Skipped when DATABASE_URL isn't set (CI). Makes its own users and deletes them afterwards.
 const url = process.env.DATABASE_URL;
-
-/** One scripted reply: text, tool calls, or an error to throw. */
-type Reply = { text?: string; calls?: { name: string; args: unknown }[]; extra?: object } | Error;
-
-const USAGE = { inputTokens: 1000, cachedInputTokens: 800, outputTokens: 50, costMicroAud: 675 };
-
-/** A fake Agentaus that plays back replies in order and records every request it was sent. */
-function fakeAgentaus(replies: Reply[] | ((round: number) => Reply)) {
-  const requests: ChatRequest[] = [];
-  const client: Pick<AgentausClient, "chatStream"> = {
-    async *chatStream(request: ChatRequest): AsyncGenerator<StreamEvent> {
-      requests.push(structuredClone(request));
-      const round = requests.length;
-      const reply = typeof replies === "function" ? replies(round) : replies[round - 1];
-      if (!reply) throw new Error(`no reply scripted for round ${round}`);
-      if (reply instanceof Error) throw reply;
-      if (reply.text) yield { type: "text", text: reply.text };
-      const toolCalls: ToolCall[] = (reply.calls ?? []).map((c, i) => ({
-        id: `call-${round}-${i}`,
-        type: "function",
-        function: { name: c.name, arguments: JSON.stringify(c.args) },
-      }));
-      for (const toolCall of toolCalls) yield { type: "tool_call", toolCall };
-      yield {
-        type: "done",
-        response: {
-          message: {
-            role: "assistant",
-            content: reply.text ?? null,
-            tool_calls: toolCalls,
-            ...reply.extra,
-          },
-          finish_reason: toolCalls.length ? "tool_calls" : "stop",
-          usage: USAGE,
-        },
-      };
-    },
-  };
-  return { client, requests };
-}
 
 const novemberIncome = {
   name: "query_entries",

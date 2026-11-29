@@ -119,10 +119,12 @@ export const queryEntries = defineTool({
   description:
     "Total this Space's income, expenses or transfers for a date range, optionally filtered and grouped. Returns exact totals: quote them as given.",
   input,
+  risk: "safe",
   label(q) {
     const what = { income: "income", expense: "spending", transfer: "transfers" }[q.type];
     const filter = q.categories?.length ? ` on ${q.categories.join(", ")}` : "";
-    return `Pulling ${what}${filter} for ${periodLabel(q.from, q.to)}`;
+    const by = q.group_by ? ` by ${q.group_by}` : "";
+    return `Pulling ${what}${filter}${by} for ${periodLabel(q.from, q.to)}`;
   },
   async run(ctx, q) {
     const where: Prisma.EntryWhereInput = {
@@ -176,6 +178,13 @@ export const queryEntries = defineTool({
         count: entries.length,
         ...(q.group_by ? { groups: groupEntries(entries, q.group_by) } : {}),
         examples,
+        // Seen live: given only a total and example rows, the AI once "broke the total down" by
+        // adding up rows itself, and got it wrong. Say plainly what to do instead.
+        ...(q.group_by
+          ? {}
+          : {
+              note: "Quote only the total above. For any breakdown, call query_entries again with group_by; never add up the examples.",
+            }),
         ...(entries.length > examples.length
           ? { more_entries: entries.length - examples.length }
           : {}),

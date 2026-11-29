@@ -13,3 +13,10 @@ export {
   RunInputError,
 } from "./run-agent";
 export type { RunAgentOptions, RunEvent, RunResult, RunStepView, RunUsage } from "./run-agent";
+export {
+  ActionAlreadyDecidedError,
+  ActionNotFoundError,
+  decideAction,
+  listPendingActions,
+} from "./approvals";
+export type { DecideActionOptions, DecideResult } from "./approvals";

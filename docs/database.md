@@ -24,7 +24,7 @@ demo data (`seed/`). Only the API and the worker may import it; a lint rule stop
 | Core                | `users`, `spaces`, `space_links`, `categories`, `contacts`, `entries`, `audit_log`                                        |
 | Documents           | `documents`, `document_lines`, `folders`                                                                                  |
 | Canvas and planning | `boards`, `cards`, `chart_recipes`, `chart_recipe_spaces`, `chart_snapshots`, `goals`, `tasks`, `automations`, `memories` |
-| AI records          | `agent_runs`, `run_steps`, `messages`                                                                                     |
+| AI records          | `agent_runs`, `run_steps`, `messages`, `pending_actions`                                                                  |
 | Login               | `sessions`, `accounts`, `verifications` (see [Login](auth.md))                                                            |
 
 Every table and column has a comment in `schema.prisma` explaining what it's for.
@@ -63,8 +63,12 @@ Every foreign key has an index, and a test fails if a new one doesn't.
 - `run_steps`: each step, numbered from 0, with its label, tool, input, output and `data_refs`
   (`[{ "table": "entries", "ids": [...] }]`, the rows behind it).
 - `messages`: each Space's chat, the prompt and answer of each run.
+- `pending_actions`: a risky tool call waiting for the user's yes (step 2.5). The tool, the AI's
+  exact arguments, the card's text (`title`), `status` (`pending`, `approved`, `rejected`,
+  `failed`), who decided and when, and the tool's result once approved.
 
-See [the agent loop](internals/agent-loop.md#the-loop-step-24) for how they're written.
+See [the agent loop](internals/agent-loop.md#the-loop-step-24) and
+[the approval gate](internals/agent-loop.md#the-approval-gate-step-25) for how they're written.
 
 ## Changing the schema
 

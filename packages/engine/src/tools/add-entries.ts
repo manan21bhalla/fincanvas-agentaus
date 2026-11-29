@@ -38,6 +38,7 @@ export const addEntries = defineTool({
   name: "add_entries",
   description: "Save one or more income or expense entries in this Space.",
   input,
+  risk: "safe",
   label({ entries }) {
     const [first] = entries;
     if (entries.length === 1 && first) {

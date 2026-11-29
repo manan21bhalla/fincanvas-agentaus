@@ -19,8 +19,8 @@ describe.skipIf(!url)("Phase 2 tools in Postgres", () => {
     executeToolCall(PHASE_2_TOOLS, as, { name, arguments: JSON.stringify(args) });
 
   /** A call that must succeed: returns its data and refs. */
-  const ok = async (name: string, args: unknown) => {
-    const result = await call(name, args);
+  const ok = async (name: string, args: unknown, as: ToolContext = owner) => {
+    const result = await call(name, args, as);
     if (!result.ok) throw new Error(`${name} failed: ${result.error}`);
     // What the AI reads is exactly the data, as JSON.
     expect(JSON.parse(result.content)).toEqual(result.data);
@@ -152,6 +152,8 @@ describe.skipIf(!url)("Phase 2 tools in Postgres", () => {
     it("gives an exact total, with the ids of every entry behind it", async () => {
       const result = await ok("query_entries", november);
       expect(result.data).toMatchObject({ total: "$1,700.49", count: 4, type: "income" });
+      // Without group_by, the AI is told not to add up the examples itself.
+      expect(result.data.note).toContain("never add up the examples");
       expect(new Set(result.refs)).toEqual(new Set([ids.nov1, ids.nov2, ids.nov3, ids.refund]));
       // Newest first, ready-formatted for the AI to quote.
       expect(result.data.examples[0]).toEqual({
@@ -176,6 +178,8 @@ describe.skipIf(!url)("Phase 2 tools in Postgres", () => {
 
     it("groups by category and by week", async () => {
       const byCategory = await ok("query_entries", { ...november, group_by: "category" });
+      expect(byCategory.data).not.toHaveProperty("note");
+      expect(byCategory.label).toBe("Pulling income by category for November 2026");
       expect(byCategory.data.groups).toEqual([
         { name: "Sales", total: "$1,600.50", count: 3 },
         { name: "Uncategorised", total: "$99.99", count: 1 },
@@ -365,11 +369,49 @@ describe.skipIf(!url)("Phase 2 tools in Postgres", () => {
   });
 
   describe("delete_entry", () => {
-    it("soft-deletes, so totals drop but the row and its history stay", async () => {
+    it("needs approval: with a run it's held as a pending action, and nothing is deleted", async () => {
+      const run = await db.agentRun.create({
+        data: { spaceId: ids.space!, userId: ids.user!, trigger: "prompt", prompt: "delete it" },
+      });
+      const result = await call(
+        "delete_entry",
+        { entry_id: ids.nov2 },
+        { ...owner, agentRunId: run.id },
+      );
+      expect(result).toMatchObject({
+        ok: true,
+        label: "Asking you to approve: Delete Sales, x, $1,200.50 on 24 Nov 2026",
+        pendingAction: {
+          toolName: "delete_entry",
+          title: "Delete Sales, x, $1,200.50 on 24 Nov 2026",
+        },
+      });
+      expect(JSON.parse(result.content)).toMatchObject({ status: "waiting_for_approval" });
+      expect(await db.entry.findUniqueOrThrow({ where: { id: ids.nov2 } })).toMatchObject({
+        deletedAt: null,
+      });
+      const action = await db.pendingAction.findFirstOrThrow({ where: { agentRunId: run.id } });
+      expect(action).toMatchObject({
+        status: "pending",
+        toolName: "delete_entry",
+        input: { entry_id: ids.nov2 },
+      });
+    });
+
+    it("never asks the user to approve a mistake: an unknown entry goes back to the AI", async () => {
+      const error = await fails("delete_entry", {
+        entry_id: "01a2275a-5f5a-732b-945b-78cddcbd0002",
+      });
+      expect(error).toContain("No entry with id");
+      expect(await db.pendingAction.count({ where: { spaceId: ids.space } })).toBe(1);
+    });
+
+    it("once approved, soft-deletes, so totals drop but the row and its history stay", async () => {
+      const approved = { ...owner, approved: true };
       // Only the 30th: earlier tests add other November entries.
       const lastDay = { type: "income", from: "2026-11-30", to: "2026-11-30" };
       expect((await ok("query_entries", lastDay)).data.total).toBe("$99.99");
-      const result = await ok("delete_entry", { entry_id: ids.nov3 });
+      const result = await ok("delete_entry", { entry_id: ids.nov3 }, approved);
       expect(result.data.deleted).toMatchObject({ amount: "$99.99" });
 
       const row = await db.entry.findUniqueOrThrow({ where: { id: ids.nov3 } });
@@ -380,7 +422,9 @@ describe.skipIf(!url)("Phase 2 tools in Postgres", () => {
       });
       expect(audit).toMatchObject({ after: null });
 
-      expect(await fails("delete_entry", { entry_id: ids.nov3 })).toContain("No entry with id");
+      expect(await fails("delete_entry", { entry_id: ids.nov3 }, approved)).toContain(
+        "No entry with id",
+      );
     });
   });
 

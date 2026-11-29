@@ -74,6 +74,9 @@ Step-by-step ways to add common things, following how the codebase already does 
 5. Return `{ data, refs }`: small data with amounts already formatted (`formatAud`), and the ids of
    the rows behind any figure in `refs`.
 6. **If it changes data**, do the change and `writeAudit` in one `ctx.db.$transaction`.
+   Set `risk`: `"safe"` for reading, drafting and filing; `"needs_approval"` for sending, deleting
+   and scheduling. A needs-approval tool also needs `confirm(ctx, input)`: check the call could
+   run (throw `ToolInputError` if not) and return the approval card's text.
 7. Add it to `PHASE_2_TOOLS` (or the list for its phase) in `tools/index.ts`, and to the name list
    test in `tests/tools/tool.test.ts`.
 8. Test it in `tests/tools/` against Postgres: the result, its `refs`, the audit row, another
