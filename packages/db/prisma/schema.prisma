@@ -51,8 +51,9 @@ model User {
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  spaces   Space[]
-  auditLog AuditLog[]
+  spaces    Space[]
+  auditLog  AuditLog[]
+  agentRuns AgentRun[]
 
   @@map("users")
 }
@@ -91,17 +92,27 @@ model Space {
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
 
-  owner      User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  owner         User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   /// Spaces this Space may read (an Overview links to the Spaces it combines).
-  linksOut   SpaceLink[] @relation("LinkFrom")
+  linksOut      SpaceLink[]        @relation("LinkFrom")
   /// Spaces that may read this one.
-  linksIn    SpaceLink[] @relation("LinkTo")
-  categories Category[]
-  contacts   Contact[]
-  entries    Entry[]
-  auditLog   AuditLog[]
-  documents  Document[]
-  folders    Folder[]
+  linksIn       SpaceLink[]        @relation("LinkTo")
+  categories    Category[]
+  contacts      Contact[]
+  entries       Entry[]
+  auditLog      AuditLog[]
+  documents     Document[]
+  folders       Folder[]
+  boards        Board[]
+  chartRecipes  ChartRecipe[]
+  /// Chart recipes (in this or another Space) that read this Space.
+  readByRecipes ChartRecipeSpace[]
+  goals         Goal[]
+  tasks         Task[]
+  automations   Automation[]
+  memories      Memory[]
+  agentRuns     AgentRun[]
+  messages      Message[]
 
   @@map("spaces")
 }
@@ -204,7 +215,7 @@ model Entry {
   /// How sure the AI was, 0 to 1. Null when a person typed it.
   confidence       Float?      @db.Real
   status           EntryStatus @default(confirmed)
-  /// The agent run that created it. Becomes a link to agent_runs in step 1.7.
+  /// The agent run that created it.
   agentRunId       String?     @map("agent_run_id") @db.Uuid
 
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -215,6 +226,7 @@ model Entry {
   category       Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   contact        Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
   sourceDocument Document? @relation(fields: [sourceDocumentId], references: [id], onDelete: SetNull)
+  agentRun       AgentRun? @relation(fields: [agentRunId], references: [id], onDelete: SetNull)
 
   @@map("entries")
 }
@@ -263,15 +275,18 @@ model AuditLog {
   actorType   ActorType   @map("actor_type")
   /// The person, when a person made the change (or asked the AI to).
   actorUserId String?     @map("actor_user_id") @db.Uuid
-  /// The agent run, when the AI made the change. Becomes a link to agent_runs in step 1.7.
+  /// The agent run, when the AI made the change.
   agentRunId  String?     @map("agent_run_id") @db.Uuid
   /// The row before the change (null when created) and after it (null when deleted).
   before      Json?
   after       Json?
   createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  space     Space @relation(fields: [spaceId], references: [id], onDelete: Cascade)
-  actorUser User? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  space     Space     @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  actorUser User?     @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  /// NoAction, not SetNull: audit rows can't be edited, so a run that audit rows point to
+  /// can't be deleted on its own. Deleting the whole Space removes both together.
+  agentRun  AgentRun? @relation(fields: [agentRunId], references: [id], onDelete: NoAction)
 
   @@map("audit_log")
 }
@@ -320,18 +335,21 @@ model Document {
   totalCents    Int?           @map("total_cents")
   /// Where the file (PDF or photo) is kept in private storage.
   fileKey       String?        @map("file_key")
-  /// The agent run that created it. Becomes a link to agent_runs in step 1.7.
+  /// The agent run that created it.
   agentRunId    String?        @map("agent_run_id") @db.Uuid
   createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt     DateTime?      @map("deleted_at") @db.Timestamptz(3)
 
-  space   Space          @relation(fields: [spaceId], references: [id], onDelete: Cascade)
-  contact Contact?       @relation(fields: [contactId], references: [id], onDelete: SetNull)
-  folder  Folder?        @relation(fields: [folderId], references: [id], onDelete: SetNull)
-  lines   DocumentLine[]
+  space    Space          @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  contact  Contact?       @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  folder   Folder?        @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  lines    DocumentLine[]
   /// Entries created from this document (a receipt's expense, a paid invoice's income).
-  entries Entry[]
+  entries  Entry[]
+  cards    Card[]
+  tasks    Task[]
+  agentRun AgentRun?      @relation(fields: [agentRunId], references: [id], onDelete: SetNull)
 
   @@unique([spaceId, type, number])
   @@map("documents")
@@ -412,4 +430,405 @@ model Folder {
   documents Document[]
 
   @@map("folders")
+}
+
+// ---------------------------------------------------------------------------
+// Schema C: canvas, charts and planning
+// ---------------------------------------------------------------------------
+
+/// A named board on a Space's canvas ("Overview", "Sales", "Budget").
+model Board {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  spaceId   String    @map("space_id") @db.Uuid
+  name      String
+  /// Order of the board tabs, from 0.
+  position  Int       @default(0)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  space Space  @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  cards Card[]
+
+  @@map("boards")
+}
+
+/// Something placed on a board, at a grid position (react-grid-layout units).
+/// What it shows depends on its type: a chart or number card shows a chart recipe, a document
+/// card a document, a goal card a goal. Notes and task lists keep their settings in `content`.
+model Card {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  boardId       String   @map("board_id") @db.Uuid
+  type          CardType
+  gridX         Int      @map("grid_x")
+  gridY         Int      @map("grid_y")
+  gridW         Int      @map("grid_w")
+  gridH         Int      @map("grid_h")
+  chartRecipeId String?  @map("chart_recipe_id") @db.Uuid
+  documentId    String?  @map("document_id") @db.Uuid
+  goalId        String?  @map("goal_id") @db.Uuid
+  /// Note text, or a task list's filter. Empty for the other types.
+  content       Json?
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  board       Board        @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  // Removing what a card shows removes the card too.
+  chartRecipe ChartRecipe? @relation(fields: [chartRecipeId], references: [id], onDelete: Cascade)
+  document    Document?    @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  goal        Goal?        @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@map("cards")
+}
+
+enum CardType {
+  chart
+  /// A single figure: "$4,200 this week, up 9%".
+  number
+  note
+  document
+  task_list
+  /// Progress towards a goal.
+  goal
+
+  @@map("card_type")
+}
+
+/// The "living recipe" behind a chart: what to measure, filters, grouping, a relative range
+/// ("this month", never fixed dates) and the chart type. Code compiles it into safe SQL;
+/// the AI only fills in the recipe and never writes SQL. Its shape is a Zod schema (Phase 6).
+model ChartRecipe {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  /// The Space it belongs to (the one whose board shows it).
+  spaceId   String    @map("space_id") @db.Uuid
+  title     String
+  spec      Json
+  /// Version of the recipe format `spec` is written in, so old recipes can be upgraded.
+  version   Int       @default(1)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  space     Space              @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  /// The Spaces it reads: its own, plus linked Spaces for an Overview.
+  /// Code checks each is the recipe's Space or linked to it.
+  reads     ChartRecipeSpace[]
+  snapshots ChartSnapshot[]
+  cards     Card[]
+
+  @@map("chart_recipes")
+}
+
+/// "This chart recipe reads this Space."
+model ChartRecipeSpace {
+  chartRecipeId String @map("chart_recipe_id") @db.Uuid
+  spaceId       String @map("space_id") @db.Uuid
+
+  chartRecipe ChartRecipe @relation(fields: [chartRecipeId], references: [id], onDelete: Cascade)
+  space       Space       @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+
+  @@id([chartRecipeId, spaceId])
+  @@map("chart_recipe_spaces")
+}
+
+/// What a recipe produced for one period, kept so next month can compare with this one.
+/// One per recipe and period, so the nightly job can safely run twice.
+model ChartSnapshot {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  chartRecipeId String   @map("chart_recipe_id") @db.Uuid
+  periodStart   DateTime @map("period_start") @db.Date
+  periodEnd     DateTime @map("period_end") @db.Date
+  /// The computed series and totals, in cents, exactly as the chart showed them.
+  data          Json
+  computedAt    DateTime @default(now()) @map("computed_at") @db.Timestamptz(3)
+
+  chartRecipe ChartRecipe @relation(fields: [chartRecipeId], references: [id], onDelete: Cascade)
+
+  @@unique([chartRecipeId, periodStart, periodEnd])
+  @@map("chart_snapshots")
+}
+
+/// Savings goals ("$5,000 for a trip by June"), budgets ("$600 groceries a month, warn me
+/// at 80%") and sales targets ("$20,000 in December"). Code works out progress.
+model Goal {
+  id              String      @id @default(uuid(7)) @db.Uuid
+  spaceId         String      @map("space_id") @db.Uuid
+  type            GoalType
+  name            String
+  targetCents     Int         @map("target_cents")
+  currency        String      @default("AUD") @db.Char(3)
+  /// Repeating goals (budgets, monthly targets) reset every period...
+  period          GoalPeriod?
+  /// ...one-off goals (savings) have a deadline. At least one of the two is set.
+  deadline        DateTime?   @db.Date
+  /// When progress starts counting: a date in the owner's time zone, set by code
+  /// (no database default, because the database's "today" is UTC).
+  startsOn        DateTime    @map("starts_on") @db.Date
+  /// Only count entries in these categories. Empty means all.
+  categoryIds     String[]    @default([]) @map("category_ids") @db.Uuid
+  /// Percent of the target that triggers one alert each, e.g. {80, 100}.
+  alertThresholds Int[]       @default([]) @map("alert_thresholds")
+  status          GoalStatus  @default(active)
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt       DateTime?   @map("deleted_at") @db.Timestamptz(3)
+
+  space Space  @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  cards Card[]
+
+  @@map("goals")
+}
+
+enum GoalType {
+  savings
+  budget
+  sales_target
+
+  @@map("goal_type")
+}
+
+enum GoalPeriod {
+  week
+  month
+  quarter
+  /// The Australian financial year, 1 July to 30 June.
+  financial_year
+
+  @@map("goal_period")
+}
+
+enum GoalStatus {
+  active
+  achieved
+  archived
+
+  @@map("goal_status")
+}
+
+/// A money to-do: "renew the lease in March", or one the system makes ("INV-0042 is overdue").
+model Task {
+  id          String     @id @default(uuid(7)) @db.Uuid
+  spaceId     String     @map("space_id") @db.Uuid
+  title       String
+  notes       String?
+  dueOn       DateTime?  @map("due_on") @db.Date
+  status      TaskStatus @default(open)
+  documentId  String?    @map("document_id") @db.Uuid
+  createdBy   ActorType  @map("created_by")
+  /// When set, the task shows a "Do it" button that starts an agent run with this prompt.
+  agentPrompt String?    @map("agent_prompt")
+  /// The agent run that created it.
+  agentRunId  String?    @map("agent_run_id") @db.Uuid
+  completedAt DateTime?  @map("completed_at") @db.Timestamptz(3)
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt   DateTime?  @map("deleted_at") @db.Timestamptz(3)
+
+  space    Space     @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  document Document? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  agentRun AgentRun? @relation(fields: [agentRunId], references: [id], onDelete: SetNull)
+
+  @@map("tasks")
+}
+
+enum TaskStatus {
+  open
+  done
+  dismissed
+
+  @@map("task_status")
+}
+
+/// Something that repeats. The worker (Phase 10) runs it when next_run_at has passed.
+/// Code turns the user's choice (frequency, day, time) into the cron expression; the AI never
+/// writes cron. It runs only once approved, and every run is logged.
+model Automation {
+  id         String         @id @default(uuid(7)) @db.Uuid
+  spaceId    String         @map("space_id") @db.Uuid
+  name       String
+  kind       AutomationKind
+  /// Standard 5-field cron, read in `timeZone`: "0 8 * * 1" is 8:00 every Monday.
+  cron       String
+  /// IANA time zone, usually the owner's, e.g. "Australia/Sydney".
+  timeZone   String         @map("time_zone")
+  /// What to do, as JSON. A fixed action: { "type": "remind_overdue", "days": 7 }.
+  /// A prompt action: { "prompt": "Email me a sales summary", "deliver": "email" }.
+  action     Json
+  enabled    Boolean        @default(true)
+  /// Creating an automation needs approval once; it never runs before this is set.
+  approvedAt DateTime?      @map("approved_at") @db.Timestamptz(3)
+  createdBy  ActorType      @map("created_by")
+  lastRunAt  DateTime?      @map("last_run_at") @db.Timestamptz(3)
+  nextRunAt  DateTime?      @map("next_run_at") @db.Timestamptz(3)
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt  DateTime?      @map("deleted_at") @db.Timestamptz(3)
+
+  space Space      @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  /// Every run of this automation, for the Space's activity log.
+  runs  AgentRun[]
+
+  @@map("automations")
+}
+
+enum AutomationKind {
+  /// Needs no AI: remind overdue clients, mark overdue invoices, save chart snapshots.
+  fixed
+  /// Starts a normal agent run with a saved prompt.
+  prompt
+
+  @@map("automation_kind")
+}
+
+/// A fact a Space remembers: about the Space ("clients pay weekly"), a preference ("show
+/// charts weekly") or a rule ("fuel goes under Vehicle"). Numbers are never memories:
+/// they live in entries. Memories stay in their Space; linked Spaces share data, not memory.
+model Memory {
+  id         String     @id @default(uuid(7)) @db.Uuid
+  spaceId    String     @map("space_id") @db.Uuid
+  fact       String
+  kind       MemoryKind
+  /// Who added it: the user ("remember that..."), or the AI from something the user said.
+  createdBy  ActorType  @map("created_by")
+  /// The agent run it was learned in.
+  agentRunId String?    @map("agent_run_id") @db.Uuid
+  /// Inactive facts are kept for history but no longer given to the AI.
+  active     Boolean    @default(true)
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  space    Space     @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  agentRun AgentRun? @relation(fields: [agentRunId], references: [id], onDelete: SetNull)
+
+  @@map("memories")
+}
+
+enum MemoryKind {
+  fact
+  preference
+  rule
+
+  @@map("memory_kind")
+}
+
+// ---------------------------------------------------------------------------
+// Schema D: AI records
+// ---------------------------------------------------------------------------
+
+/// One prompt and everything the AI did for it. The live feed (Phase 3) shows its steps,
+/// and every figure the AI shows can be traced through them to the rows it came from.
+model AgentRun {
+  id           String     @id @default(uuid(7)) @db.Uuid
+  spaceId      String     @map("space_id") @db.Uuid
+  /// The person who asked. Null for runs an automation started.
+  userId       String?    @map("user_id") @db.Uuid
+  trigger      RunTrigger
+  /// The automation that started it, when trigger is "automation".
+  automationId String?    @map("automation_id") @db.Uuid
+  prompt       String
+  status       RunStatus  @default(running)
+  startedAt    DateTime   @default(now()) @map("started_at") @db.Timestamptz(3)
+  finishedAt   DateTime?  @map("finished_at") @db.Timestamptz(3)
+  /// Token counts from Agentaus. Reasoning tokens are counted as output.
+  inputTokens  Int        @default(0) @map("input_tokens")
+  outputTokens Int        @default(0) @map("output_tokens")
+  /// What the run cost, in micro-dollars (1,000,000 = AUD $1.00): one call costs a fraction
+  /// of a cent, so cents are too coarse. Calculated by costMicroAud in @fincanvas/agent.
+  costMicroAud Int        @default(0) @map("cost_micro_aud")
+  /// What went wrong, in plain English, when status is "failed".
+  error        String?
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  space      Space       @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  user       User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  automation Automation? @relation(fields: [automationId], references: [id], onDelete: SetNull)
+  steps      RunStep[]
+  messages   Message[]
+  entries    Entry[]
+  documents  Document[]
+  tasks      Task[]
+  memories   Memory[]
+  auditLog   AuditLog[]
+
+  @@map("agent_runs")
+}
+
+enum RunTrigger {
+  /// The user typed or said a prompt.
+  prompt
+  /// An automation ran on its schedule.
+  automation
+  /// The user pressed "Do it" on a task.
+  task
+
+  @@map("run_trigger")
+}
+
+enum RunStatus {
+  running
+  /// Paused until the user approves an action (Phase 2's approval gate).
+  awaiting_approval
+  succeeded
+  failed
+  cancelled
+
+  @@map("run_status")
+}
+
+/// One step in a run, as shown in the live feed: "Pulling November's catering income".
+model RunStep {
+  id         String     @id @default(uuid(7)) @db.Uuid
+  agentRunId String     @map("agent_run_id") @db.Uuid
+  /// Order within the run, from 0.
+  sequence   Int
+  /// Plain-English label shown to the user.
+  label      String
+  /// The tool called, if this step called one.
+  toolName   String?    @map("tool_name")
+  input      Json?
+  output     Json?
+  /// The rows this step read or changed, so the user can tap through to them:
+  /// [{ "table": "entries", "ids": ["...", "..."] }]. Always a JSON array.
+  dataRefs   Json       @default("[]") @map("data_refs")
+  status     StepStatus @default(running)
+  startedAt  DateTime   @default(now()) @map("started_at") @db.Timestamptz(3)
+  durationMs Int?       @map("duration_ms")
+
+  agentRun AgentRun @relation(fields: [agentRunId], references: [id], onDelete: Cascade)
+
+  @@unique([agentRunId, sequence])
+  @@map("run_steps")
+}
+
+enum StepStatus {
+  running
+  succeeded
+  failed
+
+  @@map("step_status")
+}
+
+/// A Space's chat history. Each Space has its own; Agentaus is stateless, so a trimmed
+/// version is sent with every request.
+model Message {
+  id         String      @id @default(uuid(7)) @db.Uuid
+  spaceId    String      @map("space_id") @db.Uuid
+  role       MessageRole
+  content    String
+  /// The run this message started (user) or came from (assistant).
+  agentRunId String?     @map("agent_run_id") @db.Uuid
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  space    Space     @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  agentRun AgentRun? @relation(fields: [agentRunId], references: [id], onDelete: SetNull)
+
+  @@map("messages")
+}
+
+enum MessageRole {
+  user
+  assistant
+
+  @@map("message_role")
 }
