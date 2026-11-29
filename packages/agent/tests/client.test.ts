@@ -1,9 +1,9 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { createAgentausClient } from "./client";
-import { AgentausError } from "./errors";
-import type { ChatMessage, ToolDefinition } from "./types";
+import { createAgentausClient } from "../src/client";
+import { AgentausError } from "../src/errors";
+import type { ChatMessage, ToolDefinition } from "../src/types";
 
 // A fake Agentaus server, so tests never spend real credit or need a key.
 let server: Server;

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createAgentausClient } from "./client";
-import { AgentausError, parseRetryAfter } from "./errors";
+import { createAgentausClient } from "../src/client";
+import { AgentausError, parseRetryAfter } from "../src/errors";
 
 // These tests replace fetch with a mock and use fake timers, so waits of seconds take no time.
 

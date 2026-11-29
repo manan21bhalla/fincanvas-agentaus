@@ -99,6 +99,7 @@ apps/
 packages/
   agent/      The Agentaus client (chat, chatStream, extract). Server only.
   config/     Shared TypeScript and ESLint settings
+  db/         Prisma schema, migrations and the database client. Server only.
   shared/     Types, Zod schemas and helpers used by web and api
 scripts/
   agentaus-check/     One-off check that the Agentaus key, plain calls and tool calls work
@@ -107,10 +108,28 @@ infra/
   caddy/      Local reverse proxy config
 ```
 
-More packages (`db`, `documents`) and the `worker` app arrive with the phases that need them.
+More packages (`documents`) and the `worker` app arrive with the phases that need them.
 Both scripts read the same `apps/api/.env` as the API and spend a few cents of Agentaus credit:
 `pnpm --filter agentaus-check check` and `pnpm --filter agent-live-check check`.
 What we've measured about Agentaus is in [docs/agentaus-notes.md](docs/agentaus-notes.md).
+
+### Where tests live
+
+Every app and package keeps its tests in a `tests/` folder next to `src/`, laid out like `src/`:
+
+```
+packages/shared/
+  src/money.ts
+  tests/money.test.ts           tests src/money.ts
+apps/api/
+  src/routes/health.ts
+  tests/routes/health.test.ts   tests src/routes/health.ts
+packages/db/
+  tests/schema/                 database rules, one file per schema step
+  tests/helpers/                shared test helpers (not tests themselves)
+```
+
+Tests import the code they test with `../src/...`. Name test files `<module>.test.ts`.
 
 ## Team
 

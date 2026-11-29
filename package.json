@@ -16,7 +16,11 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "services:up": "docker compose up -d",
-    "services:down": "docker compose down"
+    "services:down": "docker compose down",
+    "db:migrate": "pnpm --filter @fincanvas/db db:migrate",
+    "db:deploy": "pnpm --filter @fincanvas/db db:deploy",
+    "db:studio": "pnpm --filter @fincanvas/db db:studio",
+    "db:seed": "pnpm --filter @fincanvas/db db:seed"
   },
   "devDependencies": {
     "prettier": "catalog:",

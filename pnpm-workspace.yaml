@@ -8,6 +8,10 @@ packages:
 allowBuilds:
   # tsx, tsdown and Vite need esbuild's native binary.
   esbuild: true
+  # Downloads Prisma's schema engine, which runs migrations.
+  "@prisma/engines": true
+  # Its install script only checks the Node version, which "engines" in package.json already does.
+  prisma: false
 
 # One version of each shared tool for the whole repo.
 # A package asks for it with "catalog:" instead of a version number,
@@ -38,6 +42,11 @@ catalog:
   "@types/express": ^5.0.6
   tsx: ^4.23.15
   tsdown: ^0.23.7
+
+  # Database (packages/db). Keep prisma, @prisma/client and @prisma/adapter-pg on the same version.
+  prisma: 7.10.1
+  "@prisma/client": 7.10.1
+  "@prisma/adapter-pg": 7.10.1
 
   # Web app
   next: 16.4.6

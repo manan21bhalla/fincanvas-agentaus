@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loadEnv } from "./env";
+import { loadEnv } from "../src/env";
 
 describe("loadEnv", () => {
   it("fills in safe defaults for development", () => {

@@ -16,6 +16,15 @@ coverage/
 *.tsbuildinfo
 next-env.d.ts
 
+# Prisma client, rebuilt by `prisma generate`
+packages/db/src/generated/
+
+# AI agent skills that tools (Prisma, tsdown...) offer to install. Not part of the project.
+.agents/
+.windsurf/
+**/.claude/skills/
+skills-lock.json
+
 # Python
 __pycache__/
 .venv/
