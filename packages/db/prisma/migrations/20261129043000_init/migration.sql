@@ -1,0 +1,3 @@
+-- This is an empty migration.
+-- It starts Prisma's migration history (the _prisma_migrations table) before any tables exist.
+-- The first real tables arrive in step 1.4.

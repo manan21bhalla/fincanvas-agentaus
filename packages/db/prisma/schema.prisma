@@ -1,0 +1,22 @@
+// FinCanvas database schema.
+//
+// Step 1.3 sets up Prisma with no tables. The tables arrive in steps 1.4 to 1.7.
+// The database address is not in this file: Prisma 7 reads it from prisma.config.ts.
+//
+// Rules every table will follow (from the build guide):
+// - Money is a whole number of cents (Int or BigInt), never Float or Decimal.
+// - Every row belongs to a Space.
+// - Rows are soft-deleted (deletedAt), so figures can always be traced back.
+
+generator client {
+  // The Prisma 7 client: plain TypeScript, no Rust engine, written into src/generated.
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+
+  // Match the repo: ES modules, imports resolved by TypeScript's "bundler" setting.
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
