@@ -397,6 +397,9 @@ importers:
       '@fincanvas/config':
         specifier: workspace:*
         version: link:../config
+      '@fincanvas/shared':
+        specifier: workspace:*
+        version: link:../shared
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.4

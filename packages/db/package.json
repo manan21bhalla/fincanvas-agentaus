@@ -23,6 +23,7 @@
   },
   "devDependencies": {
     "@fincanvas/config": "workspace:*",
+    "@fincanvas/shared": "workspace:*",
     "@types/node": "catalog:",
     "eslint": "catalog:",
     "prisma": "catalog:",

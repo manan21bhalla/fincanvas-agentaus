@@ -100,6 +100,8 @@ model Space {
   contacts   Contact[]
   entries    Entry[]
   auditLog   AuditLog[]
+  documents  Document[]
+  folders    Folder[]
 
   @@map("spaces")
 }
@@ -160,8 +162,9 @@ model Contact {
   updatedAt DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt DateTime?   @map("deleted_at") @db.Timestamptz(3)
 
-  space   Space   @relation(fields: [spaceId], references: [id], onDelete: Cascade)
-  entries Entry[]
+  space     Space      @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  entries   Entry[]
+  documents Document[]
 
   @@map("contacts")
 }
@@ -196,7 +199,7 @@ model Entry {
 
   // Where it came from
   source           EntrySource @default(manual)
-  /// The receipt, payslip or invoice it came from. Becomes a link to documents in step 1.5.
+  /// The receipt, payslip or invoice it came from.
   sourceDocumentId String?     @map("source_document_id") @db.Uuid
   /// How sure the AI was, 0 to 1. Null when a person typed it.
   confidence       Float?      @db.Real
@@ -208,9 +211,10 @@ model Entry {
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
 
-  space    Space     @relation(fields: [spaceId], references: [id], onDelete: Cascade)
-  category Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  contact  Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  space          Space     @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  category       Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  contact        Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  sourceDocument Document? @relation(fields: [sourceDocumentId], references: [id], onDelete: SetNull)
 
   @@map("entries")
 }
@@ -287,4 +291,125 @@ enum ActorType {
   system
 
   @@map("actor_type")
+}
+
+// ---------------------------------------------------------------------------
+// Schema B: documents and folders
+// ---------------------------------------------------------------------------
+
+/// Invoices and quotes the user sends, and receipts, payslips and statements they receive.
+/// Money amounts are whole cents, like entries.
+model Document {
+  id            String         @id @default(uuid(7)) @db.Uuid
+  spaceId       String         @map("space_id") @db.Uuid
+  type          DocumentType
+  status        DocumentStatus @default(draft)
+  /// The document's own number, e.g. "INV-0042". Unique per Space and type when set.
+  number        String?
+  /// A short name for lists, e.g. "Café Rio catering, 14 Nov" or "November statement".
+  title         String?
+  contactId     String?        @map("contact_id") @db.Uuid
+  folderId      String?        @map("folder_id") @db.Uuid
+  issuedOn      DateTime?      @map("issued_on") @db.Date
+  dueOn         DateTime?      @map("due_on") @db.Date
+  currency      String         @default("AUD") @db.Char(3)
+  /// GST-exclusive total, the GST, and what's payable (subtotal + GST). Null until known:
+  /// an invoice's are calculated from its lines, a receipt's are read from the photo.
+  subtotalCents Int?           @map("subtotal_cents")
+  gstCents      Int?           @map("gst_cents")
+  totalCents    Int?           @map("total_cents")
+  /// Where the file (PDF or photo) is kept in private storage.
+  fileKey       String?        @map("file_key")
+  /// The agent run that created it. Becomes a link to agent_runs in step 1.7.
+  agentRunId    String?        @map("agent_run_id") @db.Uuid
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt     DateTime?      @map("deleted_at") @db.Timestamptz(3)
+
+  space   Space          @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  contact Contact?       @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  folder  Folder?        @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  lines   DocumentLine[]
+  /// Entries created from this document (a receipt's expense, a paid invoice's income).
+  entries Entry[]
+
+  @@unique([spaceId, type, number])
+  @@map("documents")
+}
+
+enum DocumentType {
+  invoice
+  quote
+  receipt
+  statement
+  payslip
+  report
+
+  @@map("document_type")
+}
+
+enum DocumentStatus {
+  /// Being written; can still change.
+  draft
+  /// Sent to the contact (invoices, quotes, statements).
+  sent
+  /// Paid in full (invoices).
+  paid
+  /// Past its due date and not paid (invoices). Set by the daily job in Phase 10.
+  overdue
+  /// Kept for the record, no action needed.
+  archived
+  /// Came in from someone else: an uploaded receipt, payslip or bank statement.
+  received
+
+  @@map("document_status")
+}
+
+/// One line on an invoice or quote: "Platter for 20 people, 2 × $180.00".
+model DocumentLine {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  documentId     String   @map("document_id") @db.Uuid
+  /// Order on the page, from 0.
+  position       Int
+  description    String
+  /// Up to 4 decimal places (1.5 hours, 0.25 kg), matching multiplyCents in @fincanvas/shared.
+  quantity       Decimal  @db.Decimal(12, 4)
+  /// GST-exclusive price of one unit, in cents. Negative for a discount line.
+  unitPriceCents Int      @map("unit_price_cents")
+  /// quantity × unit price, rounded to the cent by multiplyCents and stored as issued,
+  /// so a sent invoice never changes if the rounding code does.
+  amountCents    Int      @map("amount_cents")
+  /// Whether GST is added to this line. The invoice's GST is 10% of the summed GST lines
+  /// (the ATO's total invoice rule), worked out once in code, not per line.
+  gstApplies     Boolean  @default(true) @map("gst_applies")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, position])
+  @@map("document_lines")
+}
+
+/// Normal folders hold documents. Smart folders hold a saved filter instead, and show
+/// whatever documents match it ("Unpaid invoices", "Receipts over $100").
+model Folder {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  spaceId   String    @map("space_id") @db.Uuid
+  /// The folder it sits in; null for a top-level folder.
+  parentId  String?   @map("parent_id") @db.Uuid
+  name      String
+  /// The filter, as JSON, for a smart folder. Null for a normal folder.
+  /// Its shape is defined with Zod in @fincanvas/shared when search is built (Phase 8).
+  smartRule Json?     @map("smart_rule")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  space     Space      @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  parent    Folder?    @relation("FolderTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children  Folder[]   @relation("FolderTree")
+  documents Document[]
+
+  @@map("folders")
 }
