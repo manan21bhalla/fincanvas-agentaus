@@ -1,4 +1,5 @@
 import express, { type ErrorRequestHandler } from "express";
+import { createApiAgentausClient } from "./agentaus";
 import { devHelloRouter } from "./dev/hello";
 import type { Env } from "./env";
 import { healthRouter } from "./routes/health";
@@ -17,7 +18,7 @@ export function createApp(env: Env) {
   app.use("/api", healthRouter());
 
   if (env.ENABLE_DEV_ROUTES) {
-    app.use("/api/dev", devHelloRouter(env));
+    app.use("/api/dev", devHelloRouter(createApiAgentausClient(env)));
   }
 
   // Unknown /api routes get JSON, not Express's HTML page.

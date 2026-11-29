@@ -10,10 +10,14 @@ export const devHelloEventSchemas = {
   /** The reply finished. */
   done: z.object({
     ms: z.number().int().nonnegative(),
+    /** Token counts and cost, as packages/agent reports them. Null if Agentaus didn't say. */
     usage: z
       .object({
-        prompt_tokens: z.number().int().nonnegative(),
-        completion_tokens: z.number().int().nonnegative(),
+        inputTokens: z.number().int().nonnegative(),
+        cachedInputTokens: z.number().int().nonnegative(),
+        outputTokens: z.number().int().nonnegative(),
+        /** Whole micro-AUD: 1,000,000 = $1. */
+        costMicroAud: z.number().int().nonnegative(),
       })
       .nullable(),
   }),

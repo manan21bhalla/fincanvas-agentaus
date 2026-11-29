@@ -80,6 +80,62 @@ describe("errors that stop at once", () => {
   });
 });
 
+describe("402 alerts", () => {
+  it("calls onOutOfCredits once, then fails with out_of_credits", async () => {
+    const onOutOfCredits = vi.fn();
+    const fetch = fetchReturning(() => reply(402, { error: "out of credits" }));
+    const client = createAgentausClient({
+      baseUrl: "https://agentaus.test",
+      apiKey: "k",
+      fetch,
+      onOutOfCredits,
+    });
+
+    const error = await client.chat(request).catch((err: unknown) => err);
+
+    expect(error).toMatchObject({ code: "out_of_credits", status: 402 });
+    expect(onOutOfCredits).toHaveBeenCalledTimes(1);
+    expect(onOutOfCredits).toHaveBeenCalledWith(error); // the same error the caller gets
+  });
+
+  it("alerts from chatStream too", async () => {
+    const onOutOfCredits = vi.fn();
+    const client = createAgentausClient({
+      baseUrl: "https://agentaus.test",
+      apiKey: "k",
+      fetch: fetchReturning(() => reply(402)),
+      onOutOfCredits,
+    });
+    const stream = client.chatStream(request);
+    await expect(stream.next()).rejects.toMatchObject({ code: "out_of_credits" });
+    expect(onOutOfCredits).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't alert on other errors", async () => {
+    const onOutOfCredits = vi.fn();
+    const client = createAgentausClient({
+      baseUrl: "https://agentaus.test",
+      apiKey: "k",
+      fetch: fetchReturning(() => reply(401)),
+      onOutOfCredits,
+    });
+    await client.chat(request).catch(() => {});
+    expect(onOutOfCredits).not.toHaveBeenCalled();
+  });
+
+  it("still reports out_of_credits if the alert itself throws", async () => {
+    const client = createAgentausClient({
+      baseUrl: "https://agentaus.test",
+      apiKey: "k",
+      fetch: fetchReturning(() => reply(402)),
+      onOutOfCredits: () => {
+        throw new Error("email service down");
+      },
+    });
+    await expect(client.chat(request)).rejects.toMatchObject({ code: "out_of_credits" });
+  });
+});
+
 describe("429 and 503 are retried", () => {
   it("backs off 1 s, 2 s, then 4 s when there is no Retry-After (503)", async () => {
     const fetch = fetchReturning(

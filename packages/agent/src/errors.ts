@@ -8,7 +8,8 @@ export type AgentausErrorCode =
   | "http_error" // any other status
   | "timeout" // no answer within the time limit
   | "unreachable" // network failure: DNS, connection refused, TLS...
-  | "bad_response"; // answered, but not in a shape we can read
+  | "bad_response" // answered, but not in a shape we can read
+  | "invalid_output"; // extract(): the model's JSON didn't match the schema (e.g. mark "needs review")
 
 /**
  * Any failure talking to Agentaus. `message` is plain English and safe to show users;

@@ -114,7 +114,7 @@ describe("chat", () => {
     expect(result).toEqual({
       message: { role: "assistant", content: "Hello." },
       finish_reason: "stop",
-      usage: { prompt_tokens: 4369, completion_tokens: 12 },
+      usage: { inputTokens: 4369, cachedInputTokens: 0, outputTokens: 12, costMicroAud: 7508 }, // 7427.3 + 80.4
     });
   });
 

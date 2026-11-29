@@ -6,6 +6,10 @@
  *   2. A full tool-call round trip works: the model asks for a custom tool,
  *      we run it, send the result back, and get a final answer.
  *
+ * This is the one place that calls Agentaus without packages/agent, on purpose: it tests the
+ * raw API itself, so a bug in our client can't hide a problem with Agentaus (or the reverse).
+ * Everything else must use packages/agent (scripts/agent-live-check tests that path).
+ *
  * Run from the repo root (after `pnpm install`):
  *   pnpm --filter agentaus-check check
  *
