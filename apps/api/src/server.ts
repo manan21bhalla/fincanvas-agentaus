@@ -10,7 +10,7 @@ const login = authSettings(env);
 const db = login && env.DATABASE_URL ? createDb(env.DATABASE_URL) : undefined;
 const auth = login && db ? createDbAuth(login, db) : undefined;
 
-const app = createApp(env, { auth });
+const app = createApp(env, { auth, db });
 
 const server = app.listen(env.PORT, () => {
   console.log(`FinCanvas API listening on http://localhost:${env.PORT} (${env.NODE_ENV})`);

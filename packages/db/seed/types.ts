@@ -24,6 +24,8 @@ export interface SeedUser {
   email: string;
   name: string;
   timeZone: string;
+  /** Demo login password (development only), stored hashed exactly as a real sign-up is. */
+  password?: string;
   spaces: SeedSpace[];
   /** [from Space key, to Space key]: "from may read to". */
   links: [string, string][];

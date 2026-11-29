@@ -70,6 +70,13 @@ safe to run again. It refuses to run with `NODE_ENV=production`.
 | Maya, `maya@demo.fincanvas.invalid`   | Maya's Kitchen (catering, GST-registered), Personal, Overview | November income $13,039.50, up 12% on October, mostly from two corporate clients. The week of 23 November earned $4,200, up 9%. Two invoices overdue. Groceries at 87% of a $600 budget. |
 | Arjun, `arjun@demo.fincanvas.invalid` | Café job, Tutoring, Laptop fund, Overview                     | Saved $320 in November, $80 more than October. $900 is 60% of the $1,500 laptop goal.                                                                                                    |
 
+Both can sign in (development only; the seed refuses to run in production):
+
+| Email                          | Password              |
+| ------------------------------ | --------------------- |
+| `maya@demo.fincanvas.invalid`  | `maya-demo-password`  |
+| `arjun@demo.fincanvas.invalid` | `arjun-demo-password` |
+
 The data lives in `seed/maya.ts` and `seed/arjun.ts`, written as plain descriptions, and
 `seed/write.ts` turns them into rows. `tests/seed/` checks every story number, and
 `tests/seed/phase-1-check.test.ts` runs the Phase 1 check: a plain SQL query gives Maya's

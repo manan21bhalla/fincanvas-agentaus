@@ -527,6 +527,8 @@ export const maya: SeedUser = {
   email: "maya@demo.fincanvas.invalid",
   name: "Maya",
   timeZone: "Australia/Sydney",
+  // Demo login for development. The seed refuses to run in production.
+  password: "maya-demo-password",
   spaces: [business, personal, overview],
   links: [
     ["overview", "business"],

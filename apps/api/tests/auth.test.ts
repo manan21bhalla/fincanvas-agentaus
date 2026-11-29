@@ -1,61 +1,18 @@
-import type { Server } from "node:http";
-import type { AddressInfo } from "node:net";
 import { randomUUID } from "node:crypto";
-import { createDb } from "@fincanvas/db";
 import { memoryAdapter } from "better-auth/adapters/memory";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
-import { createApp } from "../src/app";
-import { createAuth, createDbAuth, type Auth, type AuthSettings } from "../src/auth";
-import { loadEnv } from "../src/env";
+import { createAuth, createDbAuth, type Auth } from "../src/auth";
+import {
+  browser,
+  createTestDb,
+  startApi as startApiWith,
+  stopApis,
+  testAuthSettings as settings,
+} from "./helpers/api";
 
-// The address the browser uses (Caddy's). Sign-in requests must come from it.
-const ORIGIN = "http://localhost:8080";
-const settings: AuthSettings = {
-  secret: "test-secret-".padEnd(40, "x"),
-  baseURL: ORIGIN,
-  production: false,
-};
+afterEach(stopApis);
 
-let api: Server | undefined;
-afterEach(() => new Promise<void>((resolve) => (api ? api.close(() => resolve()) : resolve())));
-
-async function startApi(auth?: Auth): Promise<string> {
-  api = createApp(loadEnv({ NODE_ENV: "test" }), { auth }).listen(0);
-  await new Promise<void>((resolve) => api!.once("listening", resolve));
-  return `http://localhost:${(api.address() as AddressInfo).port}`;
-}
-
-/** A tiny browser: remembers cookies between requests and sends our Origin, like a real one. */
-function browser(base: string) {
-  const cookies = new Map<string, string>();
-  return {
-    cookies,
-    async request(path: string, init: { method?: string; body?: unknown } = {}) {
-      const res = await fetch(`${base}${path}`, {
-        method: init.method ?? "GET",
-        headers: {
-          origin: ORIGIN,
-          ...(init.body === undefined ? {} : { "content-type": "application/json" }),
-          ...(cookies.size
-            ? { cookie: [...cookies].map(([name, value]) => `${name}=${value}`).join("; ") }
-            : {}),
-        },
-        body: init.body === undefined ? undefined : JSON.stringify(init.body),
-      });
-      for (const header of res.headers.getSetCookie()) {
-        const [pair = ""] = header.split(";");
-        const [name = "", value = ""] = pair.split("=");
-        if (value) cookies.set(name.trim(), value);
-        else cookies.delete(name.trim());
-      }
-      const text = await res.text();
-      return {
-        status: res.status,
-        body: text ? (JSON.parse(text) as Record<string, unknown>) : null,
-      };
-    },
-  };
-}
+const startApi = (auth?: Auth) => startApiWith({ auth });
 
 type SessionBody = { user?: { id: string; email: string; name: string } } | null;
 
@@ -145,13 +102,10 @@ describe("login flow (in-memory database)", () => {
 const url = process.env.DATABASE_URL;
 
 describe.skipIf(!url)("login flow (Postgres)", () => {
-  // Vitest still runs a skipped describe's body; creating a client doesn't connect, so a
-  // placeholder address is safe when DATABASE_URL isn't set.
-  const db = createDb(url ?? "postgresql://skipped@127.0.0.1:1/skipped");
+  const db = createTestDb();
   const email = `login-test-${randomUUID()}@example.invalid`;
   const password = "a very long test password";
-  // One auth instance for both tests; each test starts its own server, because the afterEach
-  // at the top of this file closes the server after every test.
+  // One auth instance for both tests; each test starts its own server (afterEach closes them).
   const auth = createDbAuth(settings, db);
 
   afterAll(async () => {

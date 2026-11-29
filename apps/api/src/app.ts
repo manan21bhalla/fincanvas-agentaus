@@ -1,3 +1,4 @@
+import type { Db } from "@fincanvas/db";
 import { toNodeHandler } from "better-auth/node";
 import express, { type ErrorRequestHandler } from "express";
 import { createApiAgentausClient } from "./agentaus";
@@ -5,11 +6,14 @@ import type { Auth } from "./auth";
 import { devHelloRouter } from "./dev/hello";
 import type { Env } from "./env";
 import { healthRouter } from "./routes/health";
+import { meRouter } from "./routes/me";
 
 /** Things the app uses that are built outside it, so tests can swap them. */
 export interface AppServices {
   /** Login. Undefined when DATABASE_URL or BETTER_AUTH_SECRET isn't set. */
   auth?: Auth;
+  /** The database. Undefined when DATABASE_URL isn't set. */
+  db?: Db;
 }
 
 /**
@@ -37,6 +41,7 @@ export function createApp(env: Env, services: AppServices = {}) {
   app.use(express.json({ limit: "1mb" }));
 
   app.use("/api", healthRouter());
+  app.use("/api", meRouter(services.auth, services.db));
 
   if (env.ENABLE_DEV_ROUTES) {
     app.use("/api/dev", devHelloRouter(createApiAgentausClient(env)));

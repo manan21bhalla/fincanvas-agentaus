@@ -1,3 +1,4 @@
+import { verifyPassword } from "better-auth/crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { arjun } from "../../seed/arjun";
 import { maya } from "../../seed/maya";
@@ -61,6 +62,18 @@ describe.skipIf(!url)("Phase 1 check", () => {
         )
     `;
     expect(unmatched).toEqual([]);
+  });
+
+  it("gives Maya and Arjun demo logins, with hashed passwords", async () => {
+    for (const person of [maya, arjun]) {
+      const account = await db.account.findFirstOrThrow({
+        where: { user: { email: person.email }, providerId: "credential" },
+      });
+      expect(account.password).not.toContain(person.password);
+      expect(
+        await verifyPassword({ hash: account.password ?? "", password: person.password ?? "" }),
+      ).toBe(true);
+    }
   });
 
   it("can be seeded again without duplicating anything", async () => {
