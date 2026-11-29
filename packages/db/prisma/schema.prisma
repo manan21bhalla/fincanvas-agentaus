@@ -1,12 +1,23 @@
 // FinCanvas database schema.
 //
-// Step 1.3 sets up Prisma with no tables. The tables arrive in steps 1.4 to 1.7.
 // The database address is not in this file: Prisma 7 reads it from prisma.config.ts.
 //
-// Rules every table will follow (from the build guide):
-// - Money is a whole number of cents (Int or BigInt), never Float or Decimal.
-// - Every row belongs to a Space.
-// - Rows are soft-deleted (deletedAt), so figures can always be traced back.
+// Rules every table follows (from the build guide, Phase 1):
+// - Money is a whole number of cents in an integer column (4520 = $45.20). Never Float or Decimal.
+//   Use the helpers in @fincanvas/shared for all maths and formatting.
+// - Every money row stores its currency (AUD by default).
+// - Dates are calendar dates in the user's time zone (users.time_zone). Timestamps are timestamptz.
+// - Every row belongs to a Space, and every Space to its owner. Code always filters by Space
+//   and checks the user may see it. That permission check lives in code, never in a prompt.
+// - Every entry records where it came from (typed, receipt, payslip, invoice, AI, import).
+// - Financial records are soft-deleted (deleted_at), so history and charts stay explainable.
+//
+// Tables are snake_case in Postgres (so plain SQL reads naturally) and PascalCase in TypeScript.
+// IDs are UUIDv7, made by Prisma: time-ordered, and they work on Postgres 16 and 18.
+//
+// Some rules can't be written in Prisma's language, so they live as raw SQL at the end of the
+// migration that creates the table: CHECK constraints, and the trigger that stops audit_log
+// rows being edited. Prisma leaves those alone in later migrations.
 
 generator client {
   // The Prisma 7 client: plain TypeScript, no Rust engine, written into src/generated.
@@ -19,4 +30,261 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Schema A: the core
+// ---------------------------------------------------------------------------
+
+/// A person with a FinCanvas account.
+/// The name, email, emailVerified and image fields match what Better Auth (login, step 0.10)
+/// expects, so it can use this table instead of creating its own.
+model User {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  email         String   @unique
+  name          String
+  emailVerified Boolean  @default(false) @map("email_verified")
+  image         String?
+  /// IANA time zone, e.g. "Australia/Sydney". "This month" means this month here, not on the server.
+  timeZone      String   @default("Australia/Sydney") @map("time_zone")
+  plan          Plan     @default(free)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  spaces   Space[]
+  auditLog AuditLog[]
+
+  @@map("users")
+}
+
+enum Plan {
+  free
+  pro
+
+  @@map("plan")
+}
+
+/// One part of a user's money life: a job, a side business, a savings goal, or an Overview.
+model Space {
+  id          String  @id @default(uuid(7)) @db.Uuid
+  ownerId     String  @map("owner_id") @db.Uuid
+  name        String
+  /// The one sentence the user described the Space with.
+  description String?
+  /// Template key it was created from ("small-business", "overview"...), or null if made from blank.
+  template    String?
+  /// Default currency for new entries in this Space.
+  currency    String  @default("AUD") @db.Char(3)
+  settings    Json    @default("{}")
+
+  // Business profile, used on invoices (Phase 7). All optional: most personal Spaces leave them empty.
+  businessName    String? @map("business_name")
+  /// Australian Business Number: 11 digits, no spaces.
+  abn             String? @db.Char(11)
+  gstRegistered   Boolean @default(false) @map("gst_registered")
+  businessAddress String? @map("business_address")
+
+  /// Agentaus Doc Hub dataset holding this Space's files (Phase 8).
+  docHubDatasetId String? @map("doc_hub_dataset_id")
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  owner      User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  /// Spaces this Space may read (an Overview links to the Spaces it combines).
+  linksOut   SpaceLink[] @relation("LinkFrom")
+  /// Spaces that may read this one.
+  linksIn    SpaceLink[] @relation("LinkTo")
+  categories Category[]
+  contacts   Contact[]
+  entries    Entry[]
+  auditLog   AuditLog[]
+
+  @@map("spaces")
+}
+
+/// "Space `from` may read Space `to`". One-directional.
+/// Both Spaces must have the same owner; code checks this when a link is created.
+model SpaceLink {
+  fromSpaceId String   @map("from_space_id") @db.Uuid
+  toSpaceId   String   @map("to_space_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  from Space @relation("LinkFrom", fields: [fromSpaceId], references: [id], onDelete: Cascade)
+  to   Space @relation("LinkTo", fields: [toSpaceId], references: [id], onDelete: Cascade)
+
+  @@id([fromSpaceId, toSpaceId])
+  @@map("space_links")
+}
+
+/// A Space's own categories, usually created by the AI ("Groceries", "Catering income").
+model Category {
+  id        String       @id @default(uuid(7)) @db.Uuid
+  spaceId   String       @map("space_id") @db.Uuid
+  name      String
+  kind      CategoryKind
+  /// Hex colour for charts, e.g. "#2F855A".
+  colour    String?      @db.Char(7)
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime?    @map("deleted_at") @db.Timestamptz(3)
+
+  space   Space   @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  entries Entry[]
+
+  /// One "Groceries" expense category per Space. Adding a deleted one again restores it.
+  @@unique([spaceId, kind, name])
+  @@map("categories")
+}
+
+enum CategoryKind {
+  income
+  expense
+
+  @@map("category_kind")
+}
+
+/// Clients, suppliers, employers, housemates.
+model Contact {
+  id        String      @id @default(uuid(7)) @db.Uuid
+  spaceId   String      @map("space_id") @db.Uuid
+  name      String
+  kind      ContactKind @default(other)
+  email     String?
+  phone     String?
+  /// Australian Business Number: 11 digits, no spaces.
+  abn       String?     @db.Char(11)
+  notes     String?
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime?   @map("deleted_at") @db.Timestamptz(3)
+
+  space   Space   @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  entries Entry[]
+
+  @@map("contacts")
+}
+
+enum ContactKind {
+  client
+  supplier
+  employer
+  housemate
+  other
+
+  @@map("contact_kind")
+}
+
+/// Every money event: income, expense or transfer. The heart of FinCanvas:
+/// every figure on every chart is a sum of these rows.
+model Entry {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  spaceId     String    @map("space_id") @db.Uuid
+  type        EntryType
+  /// Whole cents, in the direction of `type`: an expense of $45.20 is 4520.
+  /// Negative means a refund or credit (a -1500 expense is $15.00 back). Never zero.
+  amountCents Int       @map("amount_cents")
+  /// The GST included in amountCents (one-eleventh for a taxable sale), 0 if none.
+  gstCents    Int       @default(0) @map("gst_cents")
+  currency    String    @default("AUD") @db.Char(3)
+  /// The calendar date it happened, in the user's time zone. No time of day.
+  occurredOn  DateTime  @map("occurred_on") @db.Date
+  description String
+  categoryId  String?   @map("category_id") @db.Uuid
+  contactId   String?   @map("contact_id") @db.Uuid
+
+  // Where it came from
+  source           EntrySource @default(manual)
+  /// The receipt, payslip or invoice it came from. Becomes a link to documents in step 1.5.
+  sourceDocumentId String?     @map("source_document_id") @db.Uuid
+  /// How sure the AI was, 0 to 1. Null when a person typed it.
+  confidence       Float?      @db.Real
+  status           EntryStatus @default(confirmed)
+  /// The agent run that created it. Becomes a link to agent_runs in step 1.7.
+  agentRunId       String?     @map("agent_run_id") @db.Uuid
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  space    Space     @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  category Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  contact  Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+
+  @@map("entries")
+}
+
+enum EntryType {
+  income
+  expense
+  transfer
+
+  @@map("entry_type")
+}
+
+enum EntrySource {
+  /// Typed or said by the user.
+  manual
+  /// Read from a receipt photo.
+  receipt
+  /// Extracted from a payslip.
+  payslip
+  /// Created when an invoice was paid.
+  invoice
+  /// Created by the AI from a prompt.
+  ai
+  /// Imported from a file, such as a bank CSV.
+  import
+
+  @@map("entry_source")
+}
+
+enum EntryStatus {
+  confirmed
+  needs_review
+
+  @@map("entry_status")
+}
+
+/// Every change to financial data: who or what changed it, and the row before and after.
+/// Append-only: a trigger stops rows being edited. They are removed only with their Space.
+model AuditLog {
+  id          String      @id @default(uuid(7)) @db.Uuid
+  spaceId     String      @map("space_id") @db.Uuid
+  /// Which table changed ("entries", "categories"...) and which row.
+  tableName   String      @map("table_name")
+  rowId       String      @map("row_id") @db.Uuid
+  action      AuditAction
+  actorType   ActorType   @map("actor_type")
+  /// The person, when a person made the change (or asked the AI to).
+  actorUserId String?     @map("actor_user_id") @db.Uuid
+  /// The agent run, when the AI made the change. Becomes a link to agent_runs in step 1.7.
+  agentRunId  String?     @map("agent_run_id") @db.Uuid
+  /// The row before the change (null when created) and after it (null when deleted).
+  before      Json?
+  after       Json?
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  space     Space @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  actorUser User? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@map("audit_log")
+}
+
+enum AuditAction {
+  create
+  update
+  delete
+  restore
+
+  @@map("audit_action")
+}
+
+enum ActorType {
+  user
+  ai
+  system
+
+  @@map("actor_type")
 }
