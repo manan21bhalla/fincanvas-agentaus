@@ -25,6 +25,10 @@ packages/db/src/generated/
 **/.claude/skills/
 skills-lock.json
 
+# Personal Postman workspace files (each person keeps their own)
+.postman/
+postman/
+
 # Python
 __pycache__/
 .venv/

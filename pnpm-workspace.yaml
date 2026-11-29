@@ -48,6 +48,10 @@ catalog:
   "@prisma/client": 7.10.1
   "@prisma/adapter-pg": 7.10.1
 
+  # Login (apps/api): sessions in our own Postgres. Keep the two on the same version.
+  better-auth: 1.7.29
+  "@better-auth/prisma-adapter": 1.7.29
+
   # Web app
   next: 16.4.6
   eslint-config-next: 16.4.6
@@ -58,6 +62,16 @@ catalog:
 
 # Other things a dependency may do. tsdown offers to install AI "agent skills" into the repo:
 # not needed, so denied.
+minimumReleaseAgeExclude:
+  - "@better-auth/core@1.7.29"
+  - "@better-auth/drizzle-adapter@1.7.29"
+  - "@better-auth/kysely-adapter@1.7.29"
+  - "@better-auth/memory-adapter@1.7.29"
+  - "@better-auth/mongo-adapter@1.7.29"
+  - "@better-auth/prisma-adapter@1.7.29"
+  - "@better-auth/telemetry@1.7.29"
+  - better-auth@1.7.29
+
 permissions:
   tsdown:
     skills: false

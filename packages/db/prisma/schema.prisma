@@ -37,8 +37,8 @@ datasource db {
 // ---------------------------------------------------------------------------
 
 /// A person with a FinCanvas account.
-/// The name, email, emailVerified and image fields match what Better Auth (login, step 0.10)
-/// expects, so it can use this table instead of creating its own.
+/// Better Auth (login) uses this table as its "user": the name, email, emailVerified and image
+/// fields are the ones it needs. Its other tables are sessions, accounts and verifications.
 model User {
   id            String   @id @default(uuid(7)) @db.Uuid
   email         String   @unique
@@ -54,6 +54,8 @@ model User {
   spaces    Space[]
   auditLog  AuditLog[]
   agentRuns AgentRun[]
+  sessions  Session[]
+  accounts  Account[]
 
   @@map("users")
 }
@@ -888,3 +890,67 @@ enum MessageRole {
 
   @@map("message_role")
 }
+
+// ---------------------------------------------------------------------------
+// Login (Better Auth, step 0.10)
+// ---------------------------------------------------------------------------
+// Better Auth reads and writes these through Prisma, by model name (user, session, account,
+// verification). Field names are the ones it expects; columns are snake_case like everything else.
+// IDs are UUIDv7 made by Prisma (Better Auth is set to generateId: "uuid", so it leaves them out).
+
+/// A signed-in browser or device. Deleted on sign-out, or when it expires.
+model Session {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  /// The secret in the session cookie. Unique, and never shown to anyone.
+  token     String   @unique
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+/// One way a user signs in. Email and password is the "credential" provider, and `password`
+/// holds its hash (scrypt), never the password itself. Google or Apple would add more rows later.
+model Account {
+  id                    String    @id @default(uuid(7)) @db.Uuid
+  userId                String    @map("user_id") @db.Uuid
+  /// The user's id at the provider (for "credential", the user's own id).
+  accountId             String    @map("account_id")
+  providerId            String    @map("provider_id")
+  accessToken           String?   @map("access_token")
+  refreshToken          String?   @map("refresh_token")
+  accessTokenExpiresAt  DateTime? @map("access_token_expires_at") @db.Timestamptz(3)
+  refreshTokenExpiresAt DateTime? @map("refresh_token_expires_at") @db.Timestamptz(3)
+  scope                 String?
+  idToken               String?   @map("id_token")
+  password              String?
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+  @@map("accounts")
+}
+
+/// Short-lived codes: email verification and password-reset links (once email sending exists).
+model Verification {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  identifier String
+  value      String
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([identifier])
+  @@map("verifications")
+}
+

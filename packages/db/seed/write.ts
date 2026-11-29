@@ -5,6 +5,7 @@
  * - writeUser: saves an expanded user in one transaction, after deleting any earlier copy.
  */
 import { gstFromExclusive, multiplyCents, sumCents } from "@fincanvas/shared";
+import { hashPassword } from "better-auth/crypto";
 import type { Db } from "../src/client";
 import { toDate } from "./helpers";
 import type { SeedDocument, SeedEntry, SeedSpace, SeedUser } from "./types";
@@ -102,6 +103,8 @@ export async function writeUser(
   db: Db,
   user: ExpandedUser,
 ): Promise<{ userId: string; entries: number }> {
+  // Hashing is deliberately slow (scrypt), so do it before the transaction opens.
+  const passwordHash = user.password ? await hashPassword(user.password) : undefined;
   return db.$transaction(
     async (tx) => {
       // Deleting the user removes everything they own (every table cascades from Space).
@@ -109,6 +112,17 @@ export async function writeUser(
       const created = await tx.user.create({
         data: { email: user.email, name: user.name, timeZone: user.timeZone, emailVerified: true },
       });
+      if (passwordHash) {
+        // An email-and-password login, stored the way Better Auth stores a real sign-up.
+        await tx.account.create({
+          data: {
+            userId: created.id,
+            accountId: created.id,
+            providerId: "credential",
+            password: passwordHash,
+          },
+        });
+      }
 
       const spaceIds = new Map<string, string>();
       let entryCount = 0;

@@ -45,3 +45,37 @@ button {
   border-radius: 0.5rem;
   white-space: pre-wrap;
 }
+
+/* Sign-in and sign-up forms */
+.form {
+  display: grid;
+  gap: 1rem;
+  max-width: 24rem;
+}
+
+.form label {
+  display: grid;
+  gap: 0.25rem;
+  font-weight: 600;
+}
+
+.form label .muted {
+  font-weight: 400;
+  font-size: 0.875rem;
+}
+
+input {
+  font: inherit;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 0.375rem;
+}
+
+button:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.account ul {
+  padding-left: 1.25rem;
+}

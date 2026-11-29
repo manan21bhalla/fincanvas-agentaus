@@ -26,6 +26,7 @@
     "@fincanvas/config": "workspace:*",
     "@fincanvas/shared": "workspace:*",
     "@types/node": "catalog:",
+    "better-auth": "catalog:",
     "eslint": "catalog:",
     "prisma": "catalog:",
     "tsx": "catalog:",

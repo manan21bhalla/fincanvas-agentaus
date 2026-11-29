@@ -252,6 +252,8 @@ export const arjun: SeedUser = {
   email: "arjun@demo.fincanvas.invalid",
   name: "Arjun",
   timeZone: "Australia/Sydney",
+  // Demo login for development. The seed refuses to run in production.
+  password: "arjun-demo-password",
   spaces: [job, tutoring, laptopFund, overview],
   links: [
     ["overview", "job"],

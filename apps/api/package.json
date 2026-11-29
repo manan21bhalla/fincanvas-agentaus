@@ -13,8 +13,11 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@better-auth/prisma-adapter": "catalog:",
     "@fincanvas/agent": "workspace:*",
+    "@fincanvas/db": "workspace:*",
     "@fincanvas/shared": "workspace:*",
+    "better-auth": "catalog:",
     "express": "catalog:",
     "zod": "catalog:"
   },
