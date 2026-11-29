@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatSseEvent, readSseEvents, type SseEvent } from "./sse";
+import { formatSseEvent, readSseEvents, type SseEvent } from "../src/sse";
 
 /** Build a stream that delivers the given text in the given chunks. */
 function streamOf(...chunks: string[]): ReadableStream<Uint8Array> {

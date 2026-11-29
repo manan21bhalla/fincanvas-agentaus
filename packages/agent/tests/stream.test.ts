@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createAgentausClient } from "./client";
-import { AgentausError } from "./errors";
-import type { ChatRequest, StreamEvent } from "./types";
+import { createAgentausClient } from "../src/client";
+import { AgentausError } from "../src/errors";
+import type { ChatRequest, StreamEvent } from "../src/types";
 
 // Streams are built in memory and fetch is mocked, so no real calls are made.
 

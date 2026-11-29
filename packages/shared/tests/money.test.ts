@@ -15,7 +15,7 @@ import {
   roundDivide,
   subtractCents,
   sumCents,
-} from "./money";
+} from "../src/money";
 
 describe("isCents / assertCents / centsSchema", () => {
   it("accepts whole numbers, including negatives and zero", () => {

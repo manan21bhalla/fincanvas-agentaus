@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { createAgentausClient } from "./client";
-import { AgentausError } from "./errors";
-import { jsonSchemaFormat, parseExtraction } from "./extract";
+import { createAgentausClient } from "../src/client";
+import { AgentausError } from "../src/errors";
+import { jsonSchemaFormat, parseExtraction } from "../src/extract";
 
 // fetch is mocked: no real calls.
 

@@ -1,24 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createDb } from "./client";
+import { createDb } from "../../src/client";
+import { expectDbError } from "../helpers/db-errors";
 
 // These tests check the rules the database itself enforces (Schema A), so they need a real
 // Postgres with the migrations applied. They are skipped when DATABASE_URL isn't set (CI).
 // Each run creates its own test user and deletes it at the end, which removes everything else.
 const url = process.env.DATABASE_URL;
-
-/** Expect a database error that mentions `name` (a constraint, or the audit trigger's message). */
-async function expectDbError(promise: Promise<unknown>, name: string): Promise<void> {
-  try {
-    await promise;
-  } catch (error) {
-    const err = error as { message?: unknown; meta?: unknown };
-    const text = `${String(err.message)} ${JSON.stringify(err.meta ?? {})}`;
-    expect(text, "the database error should name the rule that stopped it").toContain(name);
-    return;
-  }
-  expect.fail(`expected the database to refuse this (${name}), but it was accepted`);
-}
 
 describe.skipIf(!url)("Schema A rules in Postgres", () => {
   const db = createDb(url ?? "");

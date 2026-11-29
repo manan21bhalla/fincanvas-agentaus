@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { checkDatabase, createDb } from "./client";
+import { checkDatabase, createDb } from "../src/client";
 
 describe("createDb", () => {
   it("refuses an empty connection string with a clear message", () => {

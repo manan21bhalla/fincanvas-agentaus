@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { healthResponseSchema } from "./health";
+import { healthResponseSchema } from "../src/health";
 
 describe("healthResponseSchema", () => {
   it("accepts a valid health response", () => {

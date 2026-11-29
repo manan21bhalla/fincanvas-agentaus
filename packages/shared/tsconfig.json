@@ -6,5 +6,5 @@
     // (fetch, ReadableStream, TextDecoder), never Node-only ones like fs.
     "lib": ["ES2024", "DOM", "DOM.Iterable"]
   },
-  "include": ["src"]
+  "include": ["src", "tests"]
 }

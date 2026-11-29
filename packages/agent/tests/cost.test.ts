@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { createAgentausClient } from "./client";
-import { AGENTAUS_PRICING, costMicroAud, type Pricing } from "./cost";
+import { createAgentausClient } from "../src/client";
+import { AGENTAUS_PRICING, costMicroAud, type Pricing } from "../src/cost";
 
 describe("costMicroAud", () => {
   it.each([

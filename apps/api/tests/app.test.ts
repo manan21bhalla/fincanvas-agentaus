@@ -2,8 +2,8 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from "node:net";
 import { healthResponseSchema, readSseEvents, type SseEvent } from "@fincanvas/shared";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { createApp } from "./app";
-import { loadEnv } from "./env";
+import { createApp } from "../src/app";
+import { loadEnv } from "../src/env";
 
 // A fake Agentaus server, so tests never spend real credit or need a key.
 let fakeAgentaus: Server;
