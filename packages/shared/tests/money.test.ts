@@ -108,9 +108,7 @@ describe("gstFromInclusive / exclusiveFromInclusive", () => {
     }
   });
 
-it(
-  "always splits an amount exactly into GST + GST-exclusive (0 to $2,000)",
-  () => {
+  it("always splits an amount exactly into GST + GST-exclusive (0 to $2,000)", () => {
     for (let total = 0; total <= 200_000; total++) {
       const gst = gstFromInclusive(total);
       const ex = exclusiveFromInclusive(total);
@@ -118,9 +116,7 @@ it(
         expect(ex + gst).toBe(total);
       }
     }
-  },
-  30_000,
-);
+  }, 30_000);
 
   it("mirrors exactly for refunds and credits", () => {
     for (const total of [1, 6, 4520, 45000, 99999]) {
