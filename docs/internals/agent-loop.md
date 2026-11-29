@@ -3,7 +3,7 @@
 How a prompt like "How much did I earn in November?" becomes an exact answer. This is the heart
 of FinCanvas; everything later is more tools.
 
-**Status:** being built in Phase 2. Each step updates this page when it lands.
+**Status:** Phase 2 is done: the gate passed on 30 November 2026 (see [the Phase 2 gate](#the-phase-2-gate-step-27)). Later phases add tools; Phase 3 turns the events into the live feed.
 
 | Step | Part                                                                                                              | Status |
 | ---- | ----------------------------------------------------------------------------------------------------------------- | ------ |
@@ -13,7 +13,7 @@ of FinCanvas; everything later is more tools.
 | 2.4  | The loop: run record, context, tool calls, steps, 8-round limit                                                   | Done   |
 | 2.5  | Approval gate for risky actions                                                                                   | Done   |
 | 2.6  | Test page runs the full loop                                                                                      | Done   |
-| 2.7  | Gate: Maya's November income is exactly $13,039.50                                                                | Next   |
+| 2.7  | Gate: Maya's November income is exactly $13,039.50                                                                | Done   |
 
 ## The plan
 
@@ -290,6 +290,37 @@ wrong ($8,994.60 and $5,590.40 instead of $7,449.60 and $5,589.90). Rule 2 now s
 up, split or compare amounts, not even a tool's example rows, and `query_entries` without
 `group_by` adds a note to the same effect. In 7 runs since, every breakdown came from
 `group_by`, and each figure matched SQL to the cent.
+
+## The Phase 2 gate (step 2.7)
+
+The guide: _"the test page answers 'How much did I earn in November?' correctly for Maya, 'I spent
+$45 on groceries' saves an entry, and both runs show their steps and token cost."_
+
+`pnpm --filter @fincanvas/api phase-2-gate` checks exactly that, the way the test page does it.
+It signs in as Maya over HTTP, sends both prompts to `POST /api/dev/agent`, reads the stream as the
+page does, and checks each claim against the database:
+
+| Claim                             | How it's checked                                                                                                                                                       |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| November income is correct        | The run succeeds; the entries on its `query_entries` step add up to **$13,039.50** in the database (so our code worked it out, not the AI); the answer says $13,039.50 |
+| "$45 on groceries" saves an entry | One $45.00 Groceries expense, `source: ai`, linked to the run                                                                                                          |
+| Both runs show their steps        | Step 0 is "Reading your request", every step has a label, and the saved `run_steps` match what was streamed                                                            |
+| Both runs show their token cost   | Input and output tokens and cost are above zero, and the saved run has the same figures                                                                                |
+
+Then it tidies up through the approval gate: it asks the agent to delete the $45 entry, checks
+nothing is deleted while the card waits, and approves it, so Maya's demo totals stay as the seed
+made them. Needs `pnpm dev` running and the demo data seeded. `-- --times 3` runs it 3 times.
+
+**Result, 30 November 2026: passed 3 times out of 3 (33 checks out of 33).**
+
+| Prompt                                      | Steps                                                                                               | Answer                                                                            | Tokens in (cached) / out           | Cost               |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ---------------------------------- | ------------------ |
+| How much did I earn in November?            | Reading your request; Pulling income for November 2026 (11 entries)                                 | "You earned $13,039.50 in November across 11 income entries."                     | about 13,200 (11,800) / 210 to 270 | 0.38 to 0.43 cents |
+| I spent $45 on groceries                    | Reading your request; Saving Groceries, $45.00 (1 entry)                                            | "Done — I've recorded $45.00 for groceries today … under the Groceries category." | about 12,500 (11,800) / 440 to 680 | 0.41 to 0.53 cents |
+| Delete the $45 groceries entry I just added | …; Pulling spending for 30 Nov 2026; Asking you to approve: Delete Groceries, $45.00 on 30 Nov 2026 | "…It's now waiting for your approval"                                             | about 19,000 (18,200) / 350 to 580 | 0.38 to 0.49 cents |
+
+About 1.3 cents for the whole gate. Each call took 2 to 6 seconds to start answering, and the tools
+themselves took under 70 ms.
 
 ## Rules the loop never breaks
 

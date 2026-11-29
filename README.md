@@ -103,6 +103,9 @@ With the demo data seeded (`pnpm db:seed`) and your key in `apps/api/.env`:
 Pick a Space, click one of the example prompts (or type your own) and press **Run**: the steps,
 any approval card, the answer, and the tokens and cost appear as they happen.
 
+**The Phase 2 gate:** with `pnpm dev` running, `pnpm --filter @fincanvas/api phase-2-gate` runs the
+gate's two prompts through the test page's route and checks every figure against the database.
+
 **From the terminal:**
 
 ```bash

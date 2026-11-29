@@ -30,19 +30,20 @@ flowchart TD
 
 Express 5. The only process that holds secrets.
 
-| File                   | What it's for                                                                                                                                                                                 |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/server.ts`        | Starts the process: reads settings, creates the one database client and login, listens, shuts down cleanly                                                                                    |
-| `src/app.ts`           | Builds the Express app without starting it (so tests can run it on a random port). The order matters: login routes first, then `express.json()`, then routes, then the 404 and error handlers |
-| `src/env.ts`           | Reads and checks every environment variable once, at start-up, with Zod. A bad value stops the server with a clear message                                                                    |
-| `src/auth.ts`          | All login settings (Better Auth): passwords, sessions, cookies, origin check                                                                                                                  |
-| `src/require-user.ts`  | `requireUser` (the guard for protected routes) and `signedInUser` (who passed it)                                                                                                             |
-| `src/agentaus.ts`      | Builds the API's one Agentaus client from its settings                                                                                                                                        |
-| `src/routes/health.ts` | `GET /api/health`                                                                                                                                                                             |
-| `src/routes/me.ts`     | `GET /api/me`: the signed-in user and their Spaces. The first route that enforces "only your own Spaces"                                                                                      |
-| `src/dev/hello.ts`     | `GET /api/dev/hello`: the Phase 0 streaming test, development only                                                                                                                            |
-| `src/dev/agent.ts`     | `POST /api/dev/agent` (runs the agent loop, streams its events), `GET`/`POST /api/dev/actions` (approval cards). Signed in, development only                                                  |
-| `tests/helpers/api.ts` | `startApi`, a cookie-keeping test `browser`, test login settings, `createTestDb`                                                                                                              |
+| File                      | What it's for                                                                                                                                                                                 |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/server.ts`           | Starts the process: reads settings, creates the one database client and login, listens, shuts down cleanly                                                                                    |
+| `src/app.ts`              | Builds the Express app without starting it (so tests can run it on a random port). The order matters: login routes first, then `express.json()`, then routes, then the 404 and error handlers |
+| `src/env.ts`              | Reads and checks every environment variable once, at start-up, with Zod. A bad value stops the server with a clear message                                                                    |
+| `src/auth.ts`             | All login settings (Better Auth): passwords, sessions, cookies, origin check                                                                                                                  |
+| `src/require-user.ts`     | `requireUser` (the guard for protected routes) and `signedInUser` (who passed it)                                                                                                             |
+| `src/agentaus.ts`         | Builds the API's one Agentaus client from its settings                                                                                                                                        |
+| `src/routes/health.ts`    | `GET /api/health`                                                                                                                                                                             |
+| `src/routes/me.ts`        | `GET /api/me`: the signed-in user and their Spaces. The first route that enforces "only your own Spaces"                                                                                      |
+| `src/dev/hello.ts`        | `GET /api/dev/hello`: the Phase 0 streaming test, development only                                                                                                                            |
+| `src/dev/agent.ts`        | `POST /api/dev/agent` (runs the agent loop, streams its events), `GET`/`POST /api/dev/actions` (approval cards). Signed in, development only                                                  |
+| `scripts/phase-2-gate.ts` | The Phase 2 gate (step 2.7): signs in as Maya, runs the gate prompts through `/api/dev/agent`, checks them against the database                                                               |
+| `tests/helpers/api.ts`    | `startApi`, a cookie-keeping test `browser`, test login settings, `createTestDb`                                                                                                              |
 
 ## apps/web: the pages
 
