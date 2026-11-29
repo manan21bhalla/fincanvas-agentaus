@@ -1,0 +1,29 @@
+{
+  "name": "@fincanvas/engine",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The agent loop: the system prompt, Space context and tools. Uses packages/agent to talk to Agentaus and packages/db for data. Server only.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "try-prompt": "tsx --env-file-if-exists=../db/.env --env-file-if-exists=../../apps/api/.env scripts/try-prompt.ts"
+  },
+  "dependencies": {
+    "@fincanvas/agent": "workspace:*",
+    "@fincanvas/db": "workspace:*",
+    "@fincanvas/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@fincanvas/config": "workspace:*",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

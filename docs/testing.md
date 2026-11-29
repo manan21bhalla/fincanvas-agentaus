@@ -32,6 +32,7 @@ Create the client with `createTestDb()` from `tests/helpers/`, never `createDb(u
 Vitest still runs a skipped block's body, and an empty address throws there.
 
 They read `DATABASE_URL` from the package's own `.env` (`packages/db/.env`, `apps/api/.env`).
+`packages/engine` has no `.env` of its own and reads `packages/db/.env`.
 Each test makes its own throwaway user and deletes it at the end, which removes everything that
 user owns. The Phase 1 check re-seeds the demo users.
 
