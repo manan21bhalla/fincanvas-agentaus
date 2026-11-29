@@ -11,12 +11,14 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "try-prompt": "tsx --env-file-if-exists=../db/.env --env-file-if-exists=../../apps/api/.env scripts/try-prompt.ts"
+    "try-prompt": "tsx --env-file-if-exists=../db/.env --env-file-if-exists=../../apps/api/.env scripts/try-prompt.ts",
+    "try-tools": "tsx --env-file-if-exists=../db/.env --env-file-if-exists=../../apps/api/.env scripts/try-tools.ts"
   },
   "dependencies": {
     "@fincanvas/agent": "workspace:*",
     "@fincanvas/db": "workspace:*",
-    "@fincanvas/shared": "workspace:*"
+    "@fincanvas/shared": "workspace:*",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@fincanvas/config": "workspace:*",

@@ -3,3 +3,4 @@ export type { Today } from "./dates";
 export { loadSpaceContext, MAX_MEMORY_FACTS, SpaceNotFoundError } from "./space-context";
 export type { SpaceContext } from "./space-context";
 export { asData, buildSystemMessage, PROMPT_VERSION, SYSTEM_RULES } from "./system-prompt";
+export * from "./tools/index";

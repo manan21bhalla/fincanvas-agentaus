@@ -36,6 +36,22 @@ They read `DATABASE_URL` from the package's own `.env` (`packages/db/.env`, `app
 Each test makes its own throwaway user and deletes it at the end, which removes everything that
 user owns. The Phase 1 check re-seeds the demo users.
 
+The engine's tool tests come in two parts: `tests/tools/tool.test.ts` checks the schemas the AI
+sees and every argument check with no database at all, and `tests/tools/tools.test.ts` runs each
+tool against Postgres (totals, `refs`, audit rows, and that another user's Space is refused). They
+never use the demo data, because the Phase 1 check re-seeds it while other packages' tests run.
+
+## Live checks against Agentaus
+
+Not part of `pnpm check`: they cost a little credit and need your own key in `apps/api/.env`.
+
+| Command                                      | What it checks                                                                        |
+| -------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `pnpm --filter agentaus-check check`         | The raw Agentaus API: key, plain call, tool round trip                                |
+| `pnpm --filter agent-live-check check`       | `packages/agent`: `chat`, `chatStream`, `extract`                                     |
+| `pnpm --filter @fincanvas/engine try-prompt` | The system prompt's rules hold, with no tools                                         |
+| `pnpm --filter @fincanvas/engine try-tools`  | The Phase 2 tools with Maya's data: November income and "$45 on groceries", PASS/FAIL |
+
 Login tests run twice: once with Better Auth's in-memory database (no Postgres needed, so they
 run everywhere), and once against Postgres to check the real tables.
 

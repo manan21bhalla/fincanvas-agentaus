@@ -94,6 +94,20 @@ The web app never sees them.
 | `pnpm format`        | Format every file with Prettier                    |
 | `pnpm services:down` | Stop Postgres and Caddy (data is kept)             |
 
+### Trying the AI tools
+
+With the demo data seeded (`pnpm db:seed`) and your key in `apps/api/.env`:
+
+```bash
+pnpm --filter @fincanvas/engine try-tools                  # the two Phase 2 gate prompts, PASS/FAIL
+pnpm --filter @fincanvas/engine try-tools -- "What did I spend on ingredients each week in November?"
+pnpm --filter @fincanvas/engine try-prompt                 # the system prompt alone, no tools
+```
+
+They print each tool the AI calls, what our code returned, the answer, and the token cost (about
+1.4 cents a question). See [the agent loop](docs/internals/agent-loop.md#the-tools-step-23) for
+what each tool does.
+
 ### Repo layout
 
 ```

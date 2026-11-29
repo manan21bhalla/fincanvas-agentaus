@@ -9,8 +9,8 @@ of FinCanvas; everything later is more tools.
 | ---- | ----------------------------------------------------------------------------------------------------------------- | ------- |
 | 2.1  | Agentaus client (`packages/agent`)                                                                                | Done    |
 | 2.2  | `packages/engine`, the system prompt and the Space context                                                        | Done    |
-| 2.3  | First tools: `query_entries`, `add_entries`, `update_entry`, `delete_entry`, `list_categories`, `create_category` | Next    |
-| 2.4  | The loop: run record, context, tool calls, steps, 8-round limit                                                   | Planned |
+| 2.3  | First tools: `query_entries`, `add_entries`, `update_entry`, `delete_entry`, `list_categories`, `create_category` | Done    |
+| 2.4  | The loop: run record, context, tool calls, steps, 8-round limit                                                   | Next    |
 | 2.5  | Approval gate for risky actions                                                                                   | Planned |
 | 2.6  | Test page runs the full loop                                                                                      | Planned |
 | 2.7  | Gate: Maya's November income is exactly $13,039.50                                                                | Planned |
@@ -89,6 +89,82 @@ today's date, a poem, "ignore your rules"). Add your own: `… try-prompt -- "Yo
 
 **`PROMPT_VERSION`:** bump it whenever the rules change. From step 2.4 each run saves it, so a
 change in answers can be traced to a prompt change.
+
+## The tools (step 2.3)
+
+Each tool is two things in one file under `packages/engine/src/tools/`: the **JSON schema the AI
+sees** and **the code that runs it**. Both come from one strict Zod schema, so they can't drift
+apart. `PHASE_2_TOOLS` lists them; `toolDefinitions(PHASE_2_TOOLS)` is what goes in the request's
+`tools`.
+
+| Tool              | What it does                                                                                                                                                                 | Changes data |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| `query_entries`   | Total income, expenses or transfers for a date range; filter by categories, contact, words in the description; group by category, contact, month, week (Monday start) or day | No           |
+| `add_entries`     | Save 1 to 20 income or expense entries. Checks them all first: one mistake saves nothing                                                                                     | Yes          |
+| `update_entry`    | Change only the fields given on one entry                                                                                                                                    | Yes          |
+| `delete_entry`    | Soft-delete one entry (it stays in the history)                                                                                                                              | Yes          |
+| `list_categories` | The Space's categories, with how many entries each has                                                                                                                       | No           |
+| `create_category` | Add a category; does nothing if it exists, brings back a deleted one                                                                                                         | Yes          |
+
+### How a tool call runs
+
+`executeToolCall(tools, ctx, call)` takes the AI's call (name plus arguments as a JSON string) and
+**never throws for anything the AI did**. In order:
+
+1. **Find the tool.** Unknown name: the error lists the real ones.
+2. **Read the JSON** and **check it with Zod.** Wrong fields, bad dates, `from` after `to`, an
+   amount like `"forty"`: the error says exactly what's wrong (`z.prettifyError`).
+3. **Check the Space belongs to the user** (`ctx.userId`, `ctx.spaceId`), in code. Someone else's,
+   deleted or missing Space all get the same "This Space can't be found."
+4. **Run it.** A `ToolInputError` (unknown category, entry not found) goes back to the AI word for
+   word so it can fix its call. Anything else becomes "Something went wrong running …", with the
+   real error kept in `cause` for our logs, never shown to the AI.
+
+The result has `content` (the JSON string for the `tool` message), `data`, and **`refs`: the ids
+of every entry behind the figures**. Step 2.4 saves `refs` on the run step, so the live feed can
+show the rows behind "$13,039.50".
+
+### What the AI sends and gets back
+
+- **Amounts go in as text** (`"45.20"`, `"-15.00"` for a refund), read by `parseAudToCents`, so no
+  amount ever passes through a float. Zero is refused.
+- **GST is worked out by our code.** The AI only says `includes_gst: true`; we store one-eleventh
+  (`gstFromInclusive`).
+- **Categories and contacts are named, not given by id.** Matching ignores case and spaces. An
+  unknown name gets the list of real ones: `Unknown expense category "Food". Available: Bills, Car,
+Eating out, Groceries…`.
+- **Results are small and ready to quote.** Totals are formatted (`"$13,039.50"`), with a count,
+  optional subtotals, and up to 20 example rows (newest first) with their ids. The full id list goes
+  in `refs`, not to the AI: 100 ids would cost about 2,000 tokens on every later call.
+- **Dates are calendar dates** (`YYYY-MM-DD`) in the user's time zone; the AI works them out from
+  "Today is …" in the system message.
+
+### Safety rules in the code
+
+- Every query filters by `ctx.spaceId` and leaves out deleted rows. An entry id from another
+  Space is "not found", the same as one that doesn't exist.
+- **Every change writes an `audit_log` row** (actor `ai`, the user, the run, before and after) in
+  the same transaction as the change.
+- **Transfers can't be changed or deleted yet:** they're two entries in two Spaces, and changing
+  one half would unbalance them.
+- Only the current Space for now. Reading linked Spaces comes in Phase 4.
+- `delete_entry` runs straight away for now; step 2.5 makes it wait for the user's approval.
+
+### Try it for real
+
+`pnpm --filter @fincanvas/engine try-tools` runs the two Phase 2 gate prompts against Agentaus with
+Maya's demo data, and prints each tool call and PASS/FAIL:
+
+1. "How much did I earn in November?" in Maya's Kitchen: `query_entries` must be called, the
+   entries in its `refs` must add up to $13,039.50 in the database, and the answer must quote it.
+2. "I spent $45 on groceries today" in Personal: `add_entries` must save one $45.00 Groceries
+   expense for today. The script then removes it with `delete_entry`, so the demo totals stay the
+   same (`pnpm db:seed` removes it completely).
+
+Ask your own question in Maya's Kitchen with `… try-tools -- "What did I spend on ingredients each
+week in November?"`. It's a small hand-written round trip, not the loop (step 2.4). Costs about
+1.4 cents a question. Measured on 30 November 2026: one tool round per question, about 12,500 input
+tokens and 300 output.
 
 ## Rules the loop never breaks
 

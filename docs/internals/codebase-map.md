@@ -71,16 +71,17 @@ No Node-only code. Every shape both sides read lives here as a Zod schema.
 
 ## packages/db: the database
 
-| Path                   | What it's for                                                                                                             |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `prisma/schema.prisma` | Every table and column, with comments saying what each is for                                                             |
-| `prisma/migrations/`   | One folder per change, applied in order. Raw SQL rules sit at the end of the migration that made the table                |
-| `prisma.config.ts`     | Where Prisma finds the schema and the database (direct connection for migrations)                                         |
-| `src/client.ts`        | `createDb(url)` (Prisma through the `pg` driver) and `checkDatabase`                                                      |
-| `src/generated/`       | The Prisma client, rebuilt by `prisma generate`. Not committed                                                            |
-| `seed/`                | The demo users. `maya.ts` and `arjun.ts` describe them in plain data, `write.ts` turns that into rows, `index.ts` runs it |
-| `tests/schema/`        | One file per schema step: proves each rule Postgres enforces                                                              |
-| `tests/seed/`          | Proves the demo data tells its stories, and the Phase 1 check                                                             |
+| Path                   | What it's for                                                                                                                     |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `prisma/schema.prisma` | Every table and column, with comments saying what each is for                                                                     |
+| `prisma/migrations/`   | One folder per change, applied in order. Raw SQL rules sit at the end of the migration that made the table                        |
+| `prisma.config.ts`     | Where Prisma finds the schema and the database (direct connection for migrations)                                                 |
+| `src/client.ts`        | `createDb(url)` (Prisma through the `pg` driver) and `checkDatabase`                                                              |
+| `src/index.ts`         | `createDb`, `checkDatabase`, the `Db` type, and Prisma's generated types (`Prisma.EntryWhereInput`…) for code that builds queries |
+| `src/generated/`       | The Prisma client, rebuilt by `prisma generate`. Not committed                                                                    |
+| `seed/`                | The demo users. `maya.ts` and `arjun.ts` describe them in plain data, `write.ts` turns that into rows, `index.ts` runs it         |
+| `tests/schema/`        | One file per schema step: proves each rule Postgres enforces                                                                      |
+| `tests/seed/`          | Proves the demo data tells its stories, and the Phase 1 check                                                                     |
 
 ## packages/agent: the Agentaus client (owner: Manan)
 
@@ -101,13 +102,19 @@ cost tracking.
 The loop that turns a prompt into tool calls and an answer. Server only; uses `packages/agent` to
 talk to Agentaus and `packages/db` for data. Built up through Phase 2.
 
-| File                   | What it's for                                                                        |
-| ---------------------- | ------------------------------------------------------------------------------------ |
-| `src/dates.ts`         | `todayIn(timeZone)`: today's date and label where the user is, not on the UTC server |
-| `src/space-context.ts` | `loadSpaceContext`: ownership check, then the Space, categories, links and memories  |
-| `src/system-prompt.ts` | `SYSTEM_RULES`, `PROMPT_VERSION`, `asData` and `buildSystemMessage`                  |
-| `src/index.ts`         | What other packages may import                                                       |
-| `tests/`               | Dates, prompt contents and injection, and (with Postgres) who may load which Space   |
+| File                                                                               | What it's for                                                                                                                                                      |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/dates.ts`                                                                     | `todayIn(timeZone)`: today's date and label where the user is, not on the UTC server                                                                               |
+| `src/space-context.ts`                                                             | `loadSpaceContext`: ownership check, then the Space, categories, links and memories                                                                                |
+| `src/system-prompt.ts`                                                             | `SYSTEM_RULES`, `PROMPT_VERSION`, `asData` and `buildSystemMessage`                                                                                                |
+| `src/tools/tool.ts`                                                                | `defineTool`, `toolDefinitions` (strict JSON schemas), `executeToolCall` (checks, permission, errors)                                                              |
+| `src/tools/fields.ts`                                                              | Shared input fields: dates, amounts as text to cents, names                                                                                                        |
+| `src/tools/records.ts`                                                             | Category and contact lookup by name, how entries look to the AI, audit rows                                                                                        |
+| `src/tools/query-entries.ts`, `add-entries.ts`, `change-entry.ts`, `categories.ts` | The six Phase 2 tools                                                                                                                                              |
+| `src/tools/index.ts`                                                               | `PHASE_2_TOOLS`, the list sent to Agentaus                                                                                                                         |
+| `src/index.ts`                                                                     | What other packages may import                                                                                                                                     |
+| `scripts/try-prompt.ts`, `scripts/try-tools.ts`                                    | Live checks against Agentaus with Maya's demo data                                                                                                                 |
+| `tests/`                                                                           | Dates, prompt contents and injection, tool schemas and argument checks, and (with Postgres) who may load which Space and every tool's results, refs and audit rows |
 
 ## packages/config: shared settings
 
