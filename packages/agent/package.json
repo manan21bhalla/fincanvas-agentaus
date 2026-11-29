@@ -1,0 +1,26 @@
+{
+  "name": "@fincanvas/agent",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The Agentaus client and agent loop. Every Agentaus call goes through here. Server only: used by the API and the worker, never the web app.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fincanvas/shared": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@fincanvas/config": "workspace:*",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

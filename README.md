@@ -106,7 +106,8 @@ infra/
 ```
 
 More packages (`db`, `agent`, `documents`) and the `worker` app arrive with the phases that need them.
-`scripts/agentaus-check` reads the root `.env` (copy the root `.env.example`).
+`scripts/agentaus-check` reads the same `apps/api/.env` as the API: run it with
+`pnpm --filter agentaus-check check`.
 
 ## Team
 
