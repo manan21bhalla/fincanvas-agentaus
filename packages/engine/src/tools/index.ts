@@ -1,5 +1,5 @@
 import { addEntries } from "./add-entries";
-import { createCategory, listCategories } from "./categories";
+import { createCategory, listCategories, removeCategory, renameCategory } from "./categories";
 import { deleteEntry, updateEntry } from "./change-entry";
 import { queryEntries } from "./query-entries";
 import type { Tool } from "./tool";
@@ -15,9 +15,21 @@ export const PHASE_2_TOOLS: readonly Tool[] = [
   deleteEntry,
   listCategories,
   createCategory,
+  // Step 4.3b: templates are starting points, so categories can be changed by chat.
+  renameCategory,
+  removeCategory,
 ];
 
-export { addEntries, createCategory, deleteEntry, listCategories, queryEntries, updateEntry };
+export {
+  addEntries,
+  createCategory,
+  deleteEntry,
+  listCategories,
+  queryEntries,
+  removeCategory,
+  renameCategory,
+  updateEntry,
+};
 export { MAX_NEW_ENTRIES } from "./add-entries";
 export { MAX_QUERY_ROWS } from "./query-entries";
 export {

@@ -29,6 +29,8 @@ const samples: Record<string, unknown> = {
   update_entry: { entry_id: "01a2275a-5f5a-732b-945b-78cddcbd0002", amount: "12.00" },
   delete_entry: { entry_id: "01a2275a-5f5a-732b-945b-78cddcbd0002" },
   list_categories: {},
+  rename_category: { name: "Stock", new_name: "Materials" },
+  remove_category: { name: "Wages" },
   create_category: { name: "Packaging", kind: "expense" },
 };
 
@@ -83,6 +85,8 @@ describe("step labels", () => {
     ).toBe("Saving 2 entries");
     expect(label("create_category", samples.create_category)).toBe("Adding the Packaging category");
     expect(label("delete_entry", samples.delete_entry)).toBe("Deleting an entry");
+    expect(label("rename_category", samples.rename_category)).toBe("Renaming Stock to Materials");
+    expect(label("remove_category", samples.remove_category)).toBe("Removing the Wages category");
   });
 
   it("names the Space for a linked read, and not for the run's own Space", () => {

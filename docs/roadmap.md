@@ -20,14 +20,14 @@ ticks made there stayed on one machine.
 
 ## Where we are
 
-| Phase                             | Status                                                                 |
-| --------------------------------- | ---------------------------------------------------------------------- |
-| 0 · Setup                         | Mostly done: 0.9, 0.11, 0.12 left                                      |
-| 1 · Data model                    | **Done**                                                               |
-| 2 · Agent loop                    | **Done**                                                               |
-| 3 · Live feed                     | **Done**: gate passed 3/3. Try it at `/spaces/<id>`                    |
-| 4 · Spaces                        | In progress (Taran): 4.1, 4.2, 4.3 done; 4.7 read side done; 4.3b next |
-| 5.1–5.3, 8.1, 10.2, 12.1, 7.1–7.4 | Can start now, no database or loop needed                              |
+| Phase                             | Status                                                           |
+| --------------------------------- | ---------------------------------------------------------------- |
+| 0 · Setup                         | Mostly done: 0.9, 0.11, 0.12 left                                |
+| 1 · Data model                    | **Done**                                                         |
+| 2 · Agent loop                    | **Done**                                                         |
+| 3 · Live feed                     | **Done**: gate passed 3/3. Try it at `/spaces/<id>`              |
+| 4 · Spaces                        | In progress (Taran): 4.1–4.3b done; 4.7 read side done; 4.4 next |
+| 5.1–5.3, 8.1, 10.2, 12.1, 7.1–7.4 | Can start now, no database or loop needed                        |
 
 ---
 
@@ -111,7 +111,7 @@ waits for charts to be drawn (6.7).
 - [x] **4.2** `applyBlueprint`: validate and create everything in one transaction; `POST /api/spaces`
 - [x] **4.3** 10 templates: Job or Gig, Personal Budget, Savings Goal, Freelancer, Small Business,
       Rental Property, Event Budget, Shared House, Tax Time, Overview
-- [ ] **4.3b** Change categories by chat: `rename_category`, `remove_category` (archived, so past
+- [x] **4.3b** Change categories by chat: `rename_category`, `remove_category` (archived, so past
       entries keep them)
 - [ ] **4.4** Template picker screen, with a customise step (untick, add your own, goal amount, GST)
 - [ ] **4.5** Create a Space from a sentence (`extract` with the blueprint schema)

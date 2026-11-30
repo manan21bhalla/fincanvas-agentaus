@@ -10,6 +10,7 @@ and suggestions. Phase 4.
 | 4.1  | The blueprint schema (with the chart recipe schema, 6.1)                               | Done                                 |
 | 4.2  | `applyBlueprint` and `POST /api/spaces`                                                | Done                                 |
 | 4.3  | 10 templates, each a blueprint; `GET /api/templates`                                   | Done                                 |
+| 4.3b | Change categories by chat: `rename_category`, `remove_category`                        | Done                                 |
 | 4.4  | Template picker screen, with a customise step (untick, add your own, goal amount, GST) | Next                                 |
 | 4.5  | From a sentence: the AI writes a blueprint with `extract`, user previews               | Planned                              |
 | 4.6  | From blank: `blankBlueprint(name)`                                                     | Schema done                          |
@@ -179,7 +180,7 @@ one board, 5 cards), because adding is easy and removing is a chore. Flexibility
 1. **Before creating** (4.4): the picker shows the template and lets the user untick any
    category, card or goal, add their own categories, set or skip the goal amount, and tick GST.
    The edited blueprint is what's sent, and the server checks it like any other.
-2. **After creating**: categories by chat (`rename_category`, `remove_category`, 4.3b), cards on
+2. **After creating**: categories by chat (`rename_category`, `remove_category`, done in 4.3b), cards on
    the canvas (6.5), goals by chat (10.3), memory in its panel (9.4), links in settings (4.7b).
 3. **No template**: from a sentence (4.5) or blank (4.6).
 

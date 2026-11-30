@@ -65,9 +65,10 @@ Anyone can add to it.
       (worker clean-up job) or Phase 11.
 - [ ] **No sanity checks when saving entries:** future dates and very large amounts are accepted
       as they are. · **Soon** · 5.6: ask to confirm, or mark "needs review".
-- [ ] **Charts name their categories.** A chart recipe keeps category names, so renaming a
-      category later would leave the chart filtering on the old name. · **Soon** · 6.2: resolve
-      names to ids when a recipe is saved, or follow renames.
+- [ ] **Charts name their categories.** A chart recipe keeps category names. Renames are
+      followed since 4.3b; a removed category stays in a chart's filter, and recipes in an Overview
+      that name a linked Space's categories aren't updated. · **Soon** · 6.2: resolve names to ids
+      when a recipe is saved.
 - [ ] **Two Spaces with the same name at the same moment.** The name check and the insert share a
       transaction but not a lock, so two requests in the same instant could both pass. Unlikely
       for one person. · **Later** · A unique index on (owner, lower(name)) for non-deleted Spaces.

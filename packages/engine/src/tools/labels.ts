@@ -13,6 +13,8 @@ export const LABEL_TEMPLATES = {
   delete_entry: "Deleting an entry",
   list_categories: "Checking your categories",
   create_category: "Adding the {name} category",
+  rename_category: "Renaming {from} to {to}",
+  remove_category: "Removing the {name} category",
 } as const;
 
 export type LabelTemplateName = keyof typeof LABEL_TEMPLATES;

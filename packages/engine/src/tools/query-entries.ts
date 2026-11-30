@@ -45,7 +45,7 @@ const input = z
       .max(10)
       .optional()
       .describe(
-        "Read these Spaces, by name: this Space or those under linked_spaces. Leave out for this Space (in an Overview: all its linked Spaces)",
+        "Spaces to read, by name: this one or linked_spaces. Leave out for this Space (an Overview: all)",
       ),
     group_by: groupBy.optional().describe("Also give a subtotal per group (space: per Space read)"),
     compare_from: isoDate
