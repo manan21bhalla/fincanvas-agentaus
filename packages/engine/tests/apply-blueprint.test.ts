@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { SpaceBlueprintInput } from "@fincanvas/shared";
+import { TEMPLATES, type SpaceBlueprintInput } from "@fincanvas/shared";
 import { afterAll, describe, expect, it } from "vitest";
 import {
   addMonths,
@@ -319,5 +319,31 @@ describe.skipIf(!url)("applyBlueprint in Postgres", () => {
     expect(side.created.addedToOverviews).toBe(1);
     const after = await db.spaceLink.findMany({ where: { fromSpaceId: overview.spaceId } });
     expect(after.map((l) => l.toSpaceId).sort()).toEqual([job.spaceId, side.spaceId].sort());
+  });
+
+  it("creates every template, as it is and with every answer filled in (4.3)", async () => {
+    const userId = await newUser("Templates");
+    for (const template of TEMPLATES) {
+      const plain = await applyBlueprint({
+        db,
+        userId,
+        blueprint: template.build({ name: `${template.title} plain` }),
+        now: NOW,
+      });
+      expect(plain.created.boards, template.slug).toBe(1);
+      const full = await applyBlueprint({
+        db,
+        userId,
+        blueprint: template.build({
+          name: `${template.title} full`,
+          ...(template.target ? { target: template.target.example } : {}),
+          ...(template.asksGst ? { gstRegistered: true } : {}),
+        }),
+        now: NOW,
+      });
+      expect(full.created.goals, template.slug).toBe(template.target ? 1 : 0);
+    }
+    // 20 Spaces, and the two Overviews read every other Space the user had when made.
+    expect(await db.space.count({ where: { ownerId: userId } })).toBe(20);
   });
 });

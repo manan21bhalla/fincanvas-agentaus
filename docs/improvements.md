@@ -22,6 +22,11 @@ Anyone can add to it.
 
 - [x] **Overview says "$0.00".** Asked "How much did I earn in November?", the Overview Space read
       only its own entries (none). Fixed in 4.7: an Overview reads the Spaces it links to.
+- [ ] **Open-ended savings goals.** A savings goal must have a deadline (database rule), so
+      templates default to 12 months. If users want "save $1,500, no rush", drop the rule with a
+      migration and show progress without a per-week amount. · **Later** · 10.3
+- [ ] **One budget for a whole event.** Goals are per period (week, month…), so Event Budget has
+      no goal, only a task. A one-off budget type would fit events and trips. · **Later** · 10.3
 - [ ] **Names ignore capitals but not accents.** "cafe rio" doesn't find "Café Rio" (categories,
       contacts, Spaces). People often type without accents. · **Soon** · Strip accents in
       `sameName` (`normalize("NFD")` and drop the marks).

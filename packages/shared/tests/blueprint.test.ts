@@ -338,6 +338,7 @@ describe("spaceBlueprintSchema", () => {
     ).toEqual([
       "goals.0.period: A budget needs a period",
       "goals.1.period: A savings goal has a deadline, not a period",
+      "goals.1.deadline_in_months: A savings goal needs a deadline (in months)",
       "goals.2.deadline_in_months: Only a savings goal has a deadline",
     ]);
   });

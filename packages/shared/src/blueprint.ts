@@ -127,7 +127,10 @@ const goal = z.strictObject({
   target: positiveAmount,
   /** Required for budget and sales_target. */
   period: z.enum(["week", "month", "quarter", "financial_year"]).optional(),
-  /** For savings: the deadline, in months from the day the Space is created. */
+  /**
+   * For savings (required, as the database requires a period or a deadline): the deadline, in
+   * months from the day the Space is created.
+   */
   deadline_in_months: z.int().min(1).max(120).optional(),
   /** Budget: expense categories it covers; sales target: income ones. Leave out for all. */
   categories: z.array(name).max(20).optional(),
@@ -336,6 +339,9 @@ export const spaceBlueprintSchema = z
       }
       if (g.type === "savings" && g.period) {
         issue([...path, "period"], "A savings goal has a deadline, not a period");
+      }
+      if (g.type === "savings" && g.deadline_in_months === undefined) {
+        issue([...path, "deadline_in_months"], "A savings goal needs a deadline (in months)");
       }
       if (g.type !== "savings" && g.deadline_in_months !== undefined) {
         issue([...path, "deadline_in_months"], "Only a savings goal has a deadline");

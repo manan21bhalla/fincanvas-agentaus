@@ -80,6 +80,7 @@ No Node-only code. Every shape both sides read lives here as a Zod schema.
 | `src/charts/recipe.ts`              | The chart recipe (6.1): what a chart shows, as fixed options; relative ranges only; refuses mixes that can't be drawn     |
 | `src/blueprint.ts`                  | The Space blueprint (4.1): everything a new Space starts with, cross-checked; amounts as text become cents                |
 | `src/spaces.ts`                     | Shapes of the Space endpoints: the create request and response, the list of blueprint problems                            |
+| `src/templates.ts`                  | The 10 Space templates (4.3): lean blueprints built from the picker's answers; `findTemplate`                             |
 
 ## packages/db: the database
 

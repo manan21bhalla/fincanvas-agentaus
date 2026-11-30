@@ -1,13 +1,25 @@
 /** Shapes of the Space endpoints (Phase 4). */
 import { z } from "zod";
+import { TEMPLATE_SLUGS } from "./templates";
 
 /**
- * POST /api/spaces. The blueprint is checked by the server with spaceBlueprintSchema; it's typed
- * loosely here so a bad one gets the full list of problems back, not a generic 400.
+ * POST /api/spaces, two ways:
+ *
+ * - `{ blueprint }`: any blueprint, e.g. a template the user customised in the picker (4.4), or
+ *   one the AI wrote (4.5). Checked by the server with spaceBlueprintSchema; typed loosely here so
+ *   a bad one gets the full list of problems back, not a generic 400.
+ * - `{ template, name, target?, gst_registered? }`: a template as it is (4.3).
  */
-export const createSpaceRequestSchema = z.strictObject({
-  blueprint: z.record(z.string(), z.unknown()),
-});
+export const createSpaceRequestSchema = z.union([
+  z.strictObject({ blueprint: z.record(z.string(), z.unknown()) }),
+  z.strictObject({
+    template: z.enum(TEMPLATE_SLUGS),
+    name: z.string().trim().min(1).max(60),
+    /** The goal's amount, for templates that have one ("2500"). */
+    target: z.string().trim().min(1).max(20).optional(),
+    gst_registered: z.boolean().optional(),
+  }),
+]);
 export type CreateSpaceRequest = z.infer<typeof createSpaceRequestSchema>;
 
 export const createSpaceResponseSchema = z.object({
@@ -33,3 +45,18 @@ export const blueprintProblemsSchema = z.object({
   problems: z.array(z.string()),
 });
 export type BlueprintProblems = z.infer<typeof blueprintProblemsSchema>;
+
+/** GET /api/templates: what the picker (4.4) shows for each template. */
+export const templateSummarySchema = z.object({
+  slug: z.enum(TEMPLATE_SLUGS),
+  title: z.string(),
+  description: z.string(),
+  defaultName: z.string(),
+  /** Present when the template has a goal: the question the picker asks for its amount. */
+  target: z.object({ question: z.string(), example: z.string() }).optional(),
+  asksGst: z.boolean(),
+});
+export type TemplateSummary = z.infer<typeof templateSummarySchema>;
+
+export const templatesResponseSchema = z.object({ templates: z.array(templateSummarySchema) });
+export type TemplatesResponse = z.infer<typeof templatesResponseSchema>;

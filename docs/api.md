@@ -114,10 +114,44 @@ combines). Schema: `meResponseSchema` in `packages/shared/src/me.ts`.
 
 ## Spaces
 
+### `GET /api/templates`
+
+No login needed. The 10 Space templates (step 4.3), for the template picker: `slug`, `title`,
+`description`, `defaultName`, `asksGst`, and `target` (the question to ask) when the template
+has a goal that needs an amount. Schema: `templatesResponseSchema` in
+`packages/shared/src/spaces.ts`.
+
+```json
+{
+  "templates": [
+    {
+      "slug": "personal-budget",
+      "title": "Personal Budget",
+      "description": "Everyday money: pay in, rent, bills, groceries and the rest out.",
+      "defaultName": "Personal",
+      "target": { "question": "Monthly spending budget (optional)", "example": "2500" },
+      "asksGst": false
+    }
+  ]
+}
+```
+
 ### `POST /api/spaces`
 
-**Needs login.** Creates a Space for you from a **blueprint** (step 4.2): the Space and everything
-it starts with, in one transaction. The blueprint's full shape is `spaceBlueprintSchema` in
+**Needs login.** Two ways to make a Space.
+
+**From a template, as it is** (step 4.3):
+
+```json
+{ "template": "small-business", "name": "Sam's Café", "target": "12000", "gst_registered": true }
+```
+
+`template` is one of the 10 slugs; `name` is required; `target` (the goal's amount) and
+`gst_registered` are optional and only used by templates that ask for them. With no `target`,
+the template adds a task to set one instead of a goal.
+
+**From a blueprint** (step 4.2): any blueprint, for example a template the user customised: the Space and everything
+it starts with, in one transaction. Either way, the result is checked as a blueprint. The blueprint's full shape is `spaceBlueprintSchema` in
 `packages/shared/src/blueprint.ts`; see [Spaces and blueprints](internals/spaces-and-blueprints.md).
 The smallest one is just a name:
 

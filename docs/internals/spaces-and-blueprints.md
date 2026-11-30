@@ -5,18 +5,18 @@ and suggestions. Phase 4.
 
 **Status**
 
-| Step | Part                                                                      | Status                               |
-| ---- | ------------------------------------------------------------------------- | ------------------------------------ |
-| 4.1  | The blueprint schema (with the chart recipe schema, 6.1)                  | Done                                 |
-| 4.2  | `applyBlueprint` and `POST /api/spaces`                                   | Done                                 |
-| 4.3  | 10 templates, each a blueprint                                            | Planned                              |
-| 4.4  | Template picker screen                                                    | Planned                              |
-| 4.5  | From a sentence: the AI writes a blueprint with `extract`, user previews  | Planned                              |
-| 4.6  | From blank: `blankBlueprint(name)`                                        | Schema done                          |
-| 4.7  | Linked Spaces: `query_entries` reads linked Spaces, checked on every read | Read side done; settings screen next |
-| 4.8  | Overview Space                                                            | Planned                              |
-| 4.9  | Money-only guard                                                          | Planned                              |
-| 4.10 | Gate (needs charts drawn, 6.7)                                            | Waits                                |
+| Step | Part                                                                                   | Status                               |
+| ---- | -------------------------------------------------------------------------------------- | ------------------------------------ |
+| 4.1  | The blueprint schema (with the chart recipe schema, 6.1)                               | Done                                 |
+| 4.2  | `applyBlueprint` and `POST /api/spaces`                                                | Done                                 |
+| 4.3  | 10 templates, each a blueprint; `GET /api/templates`                                   | Done                                 |
+| 4.4  | Template picker screen, with a customise step (untick, add your own, goal amount, GST) | Next                                 |
+| 4.5  | From a sentence: the AI writes a blueprint with `extract`, user previews               | Planned                              |
+| 4.6  | From blank: `blankBlueprint(name)`                                                     | Schema done                          |
+| 4.7  | Linked Spaces: `query_entries` reads linked Spaces, checked on every read              | Read side done; settings screen next |
+| 4.8  | Overview Space                                                                         | Planned                              |
+| 4.9  | Money-only guard                                                                       | Planned                              |
+| 4.10 | Gate (needs charts drawn, 6.7)                                                         | Waits                                |
 
 ## The idea
 
@@ -165,3 +165,42 @@ removed link, tapping the step).
 
 **Still to do in 4.7:** a setting where the user ticks which Spaces a Space may read (today links
 come from blueprints: an Overview links to everything, and new Spaces join Overviews).
+
+## Templates (4.3)
+
+`packages/shared/src/templates.ts`: the 10 templates as functions that build a blueprint from
+the picker's answers (`name`, and optionally `target`, `gstRegistered`, `deadlineInMonths`). Pure
+data, so the browser can show them without the server; the server builds from the same code when
+`POST /api/spaces` gets `{ template, name }`.
+
+**A template is a starting point, never a cage.** They're lean on purpose (at most 7 categories,
+one board, 5 cards), because adding is easy and removing is a chore. Flexibility comes three ways:
+
+1. **Before creating** (4.4): the picker shows the template and lets the user untick any
+   category, card or goal, add their own categories, set or skip the goal amount, and tick GST.
+   The edited blueprint is what's sent, and the server checks it like any other.
+2. **After creating**: categories by chat (`rename_category`, `remove_category`, 4.3b), cards on
+   the canvas (6.5), goals by chat (10.3), memory in its panel (9.4), links in settings (4.7b).
+3. **No template**: from a sentence (4.5) or blank (4.6).
+
+| Template        | Categories (income · expense)                           | Cards                                                    | Asks                       |
+| --------------- | ------------------------------------------------------- | -------------------------------------------------------- | -------------------------- |
+| Job or Gig      | Pay, Tips · Work expenses                               | Pay this month, Pay by week                              | (name)                     |
+| Personal Budget | Pay · Rent, Groceries, Bills, Transport, Eating out     | Spending this month, by category; budget goal            | Monthly budget             |
+| Savings Goal    | Deposits                                                | Goal progress, Saved this month, Saved by month          | Target, deadline (12 mo)   |
+| Freelancer      | Client work · Software, Equipment, Travel               | Income this month, by client, by month; income goal      | Monthly income target, GST |
+| Small Business  | Sales · Stock, Supplies, Rent, Wages, Fees              | Income, spending this month; profit by month; sales goal | Monthly sales target, GST  |
+| Rental Property | Rent · Repairs, Rates, Insurance, Agent fees            | Rent this financial year, costs by category, profit      | (name)                     |
+| Event Budget    | Contributions · Venue, Food, Decorations                | Spent so far, by category                                | (name)                     |
+| Shared House    | Housemate payments · Rent, Electricity, Internet, Water | Bills this month, paid in, bills by category             | (name)                     |
+| Tax Time        | Salary · Work travel, Tools, Self-education, Donations  | Income this financial year, expenses by category, note   | (name)                     |
+| Overview        | (none)                                                  | Income, spending this month; income by Space; profit     | (name); links to all       |
+
+Goals only appear when the user gives an amount; otherwise the template adds a task ("Set a
+monthly spending budget"). A savings goal always has a deadline (the database requires a period or
+a deadline), 12 months unless the user picks another. Event Budget has no goal yet: one total for
+the whole event isn't a goal type (goals are per period), so it suggests a task instead.
+
+Tests: `packages/shared/tests/templates.test.ts` (every template, every combination of answers,
+passes the checks and stays lean) and `packages/engine/tests/apply-blueprint.test.ts` (every
+template creates a real Space).
