@@ -1,0 +1,841 @@
+{
+  "info": {
+    "_postman_id": "97b8b97a-8fee-503d-b86e-4fdfd3accd2a",
+    "name": "FinCanvas API",
+    "description": "Every FinCanvas API endpoint, ready to run against `pnpm dev` (through Caddy on http://localhost:8080).\n\n**Start here:** 2 · Login → **Sign in as Maya**, then 3 · You → **Me and my Spaces** (it saves the Space ids the other requests use).\n\nFull reference: `docs/api.md`. Keep this collection in step with it: when an endpoint is added or changed, add or change it here too.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Better Auth checks the Origin header on POSTs; browsers send it, Postman doesn't.",
+          "pm.request.headers.upsert({ key: 'Origin', value: pm.collectionVariables.get('baseUrl') });"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "email",
+      "value": "maya@demo.fincanvas.invalid"
+    },
+    {
+      "key": "password",
+      "value": "maya-demo-password"
+    },
+    {
+      "key": "spaceId",
+      "value": ""
+    },
+    {
+      "key": "otherSpaceId",
+      "value": ""
+    },
+    {
+      "key": "overviewId",
+      "value": ""
+    },
+    {
+      "key": "newSpaceId",
+      "value": ""
+    },
+    {
+      "key": "runId",
+      "value": ""
+    },
+    {
+      "key": "sequence",
+      "value": "1"
+    },
+    {
+      "key": "actionId",
+      "value": ""
+    },
+    {
+      "key": "draftBlueprint",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1 · Health",
+      "description": "No login needed.",
+      "item": [
+        {
+          "name": "Health check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "health"]
+            },
+            "description": "Is the API up? `{ status: \"ok\" }`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('answers 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2 · Login",
+      "description": "Better Auth. Postman keeps the session cookie after sign-in, so run **Sign in as Maya** first; every other request then runs as her. The collection adds an `Origin` header to every request (Better Auth checks it on POSTs).",
+      "item": [
+        {
+          "name": "Sign in as Maya",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/sign-in/email",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "sign-in", "email"]
+            },
+            "description": "Signs in and stores the session cookie. Change the `email` and `password` collection variables to sign in as Arjun (`arjun@demo.fincanvas.invalid` / `arjun-demo-password`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('answers 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Who is signed in (session)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/get-session",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "get-session"]
+            },
+            "description": "The signed-in user and session, or `null`."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3 · You",
+      "description": "",
+      "item": [
+        {
+          "name": "Me and my Spaces",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "me"]
+            },
+            "description": "Who you are, and your Spaces (owned, not deleted), with `readsSpaceIds` for linked Spaces. **Run this after signing in**: it saves `spaceId` (Maya's Kitchen), `otherSpaceId` (Personal) and `overviewId` for the requests below."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 200', () => pm.response.to.have.status(200));",
+                  "// Remember the Space ids for the requests below.",
+                  "if (pm.response.code === 200) {",
+                  "  const spaces = pm.response.json().spaces;",
+                  "  const byName = (n) => spaces.find((s) => s.name === n);",
+                  "  const first = byName(\"Maya's Kitchen\") || spaces[0];",
+                  "  if (first) pm.collectionVariables.set('spaceId', first.id);",
+                  "  const overview = spaces.find((s) => s.template === 'overview');",
+                  "  if (overview) pm.collectionVariables.set('overviewId', overview.id);",
+                  "  const other = byName('Personal') || spaces[1];",
+                  "  if (other) pm.collectionVariables.set('otherSpaceId', other.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4 · Spaces (Phase 4)",
+      "description": "Templates, creating Spaces, drafts from a sentence, and which Spaces a Space reads.",
+      "item": [
+        {
+          "name": "List templates",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/templates",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "templates"]
+            },
+            "description": "The 10 templates for the picker. No login needed."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('answers 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create from a template",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/spaces",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "spaces"]
+            },
+            "description": "A template as it is. `target` (the goal amount) and `gst_registered` are optional. 201 with what was created; 409 if you already have a Space with that name; 400 for an unknown template. Saves `newSpaceId`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"template\": \"small-business\",\n  \"name\": \"Sam's Café\",\n  \"target\": \"12000\",\n  \"gst_registered\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) pm.collectionVariables.set('newSpaceId', pm.response.json().space.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create blank",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/spaces",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "spaces"]
+            },
+            "description": "The smallest blueprint: just a name. Saves `newSpaceId`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"blueprint\": {\n    \"space\": {\n      \"name\": \"Holiday fund\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) pm.collectionVariables.set('newSpaceId', pm.response.json().space.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create from a full blueprint",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/spaces",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "spaces"]
+            },
+            "description": "Every part of a blueprint: categories, a board with number, goal, chart and note cards, folders, a goal, a task, a suggested automation and a memory. 400 lists every problem with where it is.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"blueprint\": {\n    \"space\": {\n      \"name\": \"Tutoring\",\n      \"description\": \"Maths tutoring on weekends\",\n      \"template\": \"freelancer\"\n    },\n    \"categories\": {\n      \"income\": [\n        \"Lessons\"\n      ],\n      \"expense\": [\n        \"Books\",\n        \"Travel\"\n      ]\n    },\n    \"boards\": [\n      {\n        \"name\": \"Overview\",\n        \"cards\": [\n          {\n            \"type\": \"number\",\n            \"x\": 0,\n            \"y\": 0,\n            \"w\": 6,\n            \"h\": 2,\n            \"recipe\": {\n              \"title\": \"Income this month\",\n              \"measure\": \"income\",\n              \"range\": \"this_month\",\n              \"chart\": \"number\",\n              \"compare_previous\": true\n            }\n          },\n          {\n            \"type\": \"goal\",\n            \"x\": 6,\n            \"y\": 0,\n            \"w\": 6,\n            \"h\": 2,\n            \"goal\": \"Monthly lessons\"\n          },\n          {\n            \"type\": \"chart\",\n            \"x\": 0,\n            \"y\": 2,\n            \"w\": 12,\n            \"h\": 4,\n            \"recipe\": {\n              \"title\": \"Income by month\",\n              \"measure\": \"income\",\n              \"range\": \"last_6_months\",\n              \"group_by\": \"month\",\n              \"chart\": \"line\"\n            }\n          },\n          {\n            \"type\": \"note\",\n            \"x\": 0,\n            \"y\": 6,\n            \"w\": 12,\n            \"h\": 2,\n            \"text\": \"Lessons on Saturdays and Sundays\"\n          }\n        ]\n      }\n    ],\n    \"folders\": [\n      {\n        \"name\": \"Receipts\",\n        \"children\": [\n          {\n            \"name\": \"2026\"\n          }\n        ]\n      }\n    ],\n    \"goals\": [\n      {\n        \"type\": \"sales_target\",\n        \"name\": \"Monthly lessons\",\n        \"target\": \"800.00\",\n        \"period\": \"month\",\n        \"categories\": [\n          \"Lessons\"\n        ],\n        \"alerts\": [\n          50,\n          100\n        ]\n      }\n    ],\n    \"suggested_tasks\": [\n      {\n        \"title\": \"Add your first lesson\",\n        \"due_in_days\": 0\n      }\n    ],\n    \"suggested_automations\": [\n      {\n        \"name\": \"Weekly check\",\n        \"schedule\": {\n          \"frequency\": \"weekly\",\n          \"day_of_week\": \"monday\",\n          \"time\": \"09:00\"\n        },\n        \"action\": {\n          \"kind\": \"prompt\",\n          \"prompt\": \"How much did I earn last week?\"\n        }\n      }\n    ],\n    \"memories\": [\n      {\n        \"fact\": \"Students pay cash after each lesson\"\n      }\n    ]\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) pm.collectionVariables.set('newSpaceId', pm.response.json().space.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create: bad blueprint (400 with every problem)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/spaces",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "spaces"]
+            },
+            "description": "Shows how problems come back: a line chart grouped by category can't be drawn.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"blueprint\": {\n    \"space\": {\n      \"name\": \"Broken\"\n    },\n    \"categories\": {\n      \"expense\": [\n        \"Food\"\n      ]\n    },\n    \"boards\": [\n      {\n        \"name\": \"B\",\n        \"cards\": [\n          {\n            \"type\": \"chart\",\n            \"x\": 0,\n            \"y\": 0,\n            \"w\": 6,\n            \"h\": 4,\n            \"recipe\": {\n              \"title\": \"Oops\",\n              \"measure\": \"income\",\n              \"range\": \"this_month\",\n              \"group_by\": \"category\",\n              \"chart\": \"line\"\n            }\n          }\n        ]\n      }\n    ]\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('answers 400', () => pm.response.to.have.status(400));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Draft from a sentence",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/spaces/draft",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "spaces", "draft"]
+            },
+            "description": "The AI proposes a blueprint; **nothing is created**. Needs `AGENTAUS_API_KEY`; about a cent. `fallback: true` with a `note` when it couldn't shape it. Saves the draft for the next request.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sentence\": \"I walk dogs on weekends and sell homemade treats at the Saturday market.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 200', () => pm.response.to.have.status(200));",
+                  "// Keep the draft so 'Create from the last draft' can send it.",
+                  "if (pm.response.code === 200) pm.collectionVariables.set('draftBlueprint', JSON.stringify(pm.response.json().blueprint));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create from the last draft",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/spaces",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "spaces"]
+            },
+            "description": "Sends the blueprint from **Draft from a sentence** (run that first). Change the name in the draft first if you already have one like it."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Build the body from the saved draft.",
+                  "const draft = pm.collectionVariables.get('draftBlueprint');",
+                  "pm.request.body.update({ mode: 'raw', raw: JSON.stringify({ blueprint: draft ? JSON.parse(draft) : {} }, null, 2), options: { raw: { language: 'json' } } });",
+                  "pm.request.headers.upsert({ key: 'Content-Type', value: 'application/json' });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) pm.collectionVariables.set('newSpaceId', pm.response.json().space.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Which Spaces it reads",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/spaces/{{overviewId}}/links",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "spaces", "{{overviewId}}", "links"]
+            },
+            "description": "Your other Spaces, ticked when the Overview reads them. Try `{{spaceId}}` instead for Maya's Kitchen."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('answers 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Set which Spaces it reads",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/spaces/{{overviewId}}/links",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "spaces", "{{overviewId}}", "links"]
+            },
+            "description": "Replaces the whole list: here the Overview reads only Maya's Kitchen. Put `{{otherSpaceId}}` back in to read Personal again, or `[]` for none. 400 if any id isn't another of your own Spaces.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"readsSpaceIds\": [\n    \"{{spaceId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('answers 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5 · Runs and the live feed (Phase 3)",
+      "description": "Asking the AI. Needs `AGENTAUS_API_KEY`. Uses `spaceId` from **Me and my Spaces**.",
+      "item": [
+        {
+          "name": "Ask a question (streams)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/spaces/{{spaceId}}/runs",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "spaces", "{{spaceId}}", "runs"]
+            },
+            "description": "Runs the agent loop and streams the live feed as server-sent events: `run_started`, `step_started`, `step_finished`, `text_delta`, `approval_needed`, then `run_finished` or `run_failed`. Postman shows the events as they arrive. About 0.4 to 0.9 cents. Try `{{overviewId}}` to ask across Spaces.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"prompt\": \"How much did I earn in November?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Ask something that needs approval",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/spaces/{{spaceId}}/runs",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "spaces", "{{spaceId}}", "runs"]
+            },
+            "description": "Saves an entry, then asks to delete it: the run ends `awaiting_approval` with an approval card. Then run **Waiting approvals** and **Approve**.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"prompt\": \"I spent $45 on ingredients at Costco today. Then delete that Costco entry.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Run history",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/spaces/{{spaceId}}/runs?limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "spaces", "{{spaceId}}", "runs"],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Newest first. Saves the newest `runId`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const runs = pm.response.json().runs;",
+                  "  if (runs.length) pm.collectionVariables.set('runId', runs[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "One run with its steps",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/runs/{{runId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "runs", "{{runId}}"]
+            },
+            "description": "For \"See how I did this\". Saves `sequence`: the first step that used a tool (or step 0)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const steps = pm.response.json().steps;",
+                  "  const tool = steps.find((s) => s.toolName);",
+                  "  pm.collectionVariables.set('sequence', String(tool ? tool.sequence : 0));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "One step and its entries",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/runs/{{runId}}/steps/{{sequence}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "runs", "{{runId}}", "steps", "{{sequence}}"]
+            },
+            "description": "The side panel: the step's filter, totals and every entry behind them. Uses the `sequence` saved by **One run with its steps**."
+          }
+        },
+        {
+          "name": "Waiting approvals",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/spaces/{{spaceId}}/actions",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "spaces", "{{spaceId}}", "actions"]
+            },
+            "description": "Approval cards still waiting. Saves the first `actionId`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const actions = pm.response.json().actions;",
+                  "  if (actions.length) pm.collectionVariables.set('actionId', actions[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Approve",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/actions/{{actionId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "actions", "{{actionId}}"]
+            },
+            "description": "Runs the held action. Run **Waiting approvals** first (it saves `actionId`); 404 when there's none. 409 if it was already decided.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"approve\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reject",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/actions/{{actionId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "actions", "{{actionId}}"]
+            },
+            "description": "Nothing happens.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"reject\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6 · Development only",
+      "description": "Only when `ENABLE_DEV_ROUTES` is on (the default outside production).",
+      "item": [
+        {
+          "name": "Hello from Agentaus (streams)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/dev/hello",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "dev", "hello"]
+            },
+            "description": "Streams a one-line reply, to check the Agentaus connection."
+          }
+        }
+      ]
+    },
+    {
+      "name": "7 · Sign out and new accounts",
+      "description": "Last, because these change who you're signed in as.",
+      "item": [
+        {
+          "name": "Sign out",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/sign-out",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "sign-out"]
+            },
+            "description": "Ends the session. Requests needing login then answer 401.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('answers 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Me when signed out (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "me"]
+            },
+            "description": "Proves the session ended."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('answers 401', () => pm.response.to.have.status(401));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign up",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/sign-up/email",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "sign-up", "email"]
+            },
+            "description": "Creates an account and signs you in as it. Passwords are 10 to 128 characters.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test User\",\n  \"email\": \"test-{{$timestamp}}@example.com\",\n  \"password\": \"at least ten characters\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('answers 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

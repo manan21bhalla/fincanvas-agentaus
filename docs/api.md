@@ -359,11 +359,29 @@ Agentaus credit.
 
 ## Trying it in Postman
 
-1. Make a collection with a variable `base` = `http://localhost:8080`.
-2. On every POST, add the headers `Origin: http://localhost:8080` and
-   `Content-Type: application/json`.
-3. Postman keeps the session cookie for you after sign-in.
-4. Run in order: `GET /api/me` (401), sign in as Maya, `GET /api/me` (her 3 Spaces), sign out,
-   `GET /api/me` (401 again).
+**Import the collection:** in Postman, **Import** → choose
+[`docs/fincanvas.postman_collection.json`](fincanvas.postman_collection.json). It has every
+endpoint on this page (25 requests in 7 folders), with example bodies and these collection
+variables:
 
-Postman's own workspace files (`.postman/`, `postman/`) are personal and git ignores them.
+| Variable                                | What it is                                                                      |
+| --------------------------------------- | ------------------------------------------------------------------------------- |
+| `baseUrl`                               | `http://localhost:8080` (Caddy, so cookies work as in production)               |
+| `email`, `password`                     | Maya's demo login; change them to sign in as Arjun                              |
+| `spaceId`, `otherSpaceId`, `overviewId` | Filled in by **Me and my Spaces** (Maya's Kitchen, Personal, Overview)          |
+| `newSpaceId`                            | Filled in by each "Create…" request                                             |
+| `runId`, `sequence`, `actionId`         | Filled in by **Run history**, **One run with its steps**, **Waiting approvals** |
+| `draftBlueprint`                        | Filled in by **Draft from a sentence**, sent by **Create from the last draft**  |
+
+**Run it in order:** 2 · Login → **Sign in as Maya**, then 3 · You → **Me and my Spaces**; after
+that any request works. Or right-click the collection → **Run** to go through all of it (the
+folders are numbered in a working order; sign-out and sign-up come last because they change who
+you are). Postman keeps the session cookie, and the collection adds the `Origin` header that
+Better Auth checks on POSTs. Requests marked "streams" show the live events as they arrive.
+Run `pnpm db:seed` afterwards to reset the demo data.
+
+**Keep it in step:** when you add or change an endpoint, add or change it in the collection too
+(edit it in Postman, then **Export** as Collection v2.1 over this file), in the same pull request.
+
+Postman's own workspace folders (`.postman/`, `postman/`) are personal and git ignores them; the
+collection file isn't in one of them, so it's kept.
