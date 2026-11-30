@@ -20,11 +20,11 @@ Anyone can add to it.
 
 ## AI answers and accuracy
 
-- [ ] **Overview says "$0.00".** Asked "How much did I earn in November?", the Overview Space reads
-      only its own entries (none) instead of the Spaces it links to. Looks like a real answer, so
-      it misleads. · **Soon** · Fix in 4.7 (read tools take linked Space ids). A 20-minute stopgap:
-      when a Space has no entries but has links, the tool says so and the AI explains it can't
-      combine them yet.
+- [x] **Overview says "$0.00".** Asked "How much did I earn in November?", the Overview Space read
+      only its own entries (none). Fixed in 4.7: an Overview reads the Spaces it links to.
+- [ ] **Names ignore capitals but not accents.** "cafe rio" doesn't find "Café Rio" (categories,
+      contacts, Spaces). People often type without accents. · **Soon** · Strip accents in
+      `sameName` (`normalize("NFD")` and drop the marks).
 - [ ] **No GST totals.** `query_entries` returns totals but not GST, so "How much GST did I collect?"
       can't be answered. The risk is the AI adding up example rows instead. · **Soon** · Add
       `gst_total` to `query_entries`, or wait for Phase 7.

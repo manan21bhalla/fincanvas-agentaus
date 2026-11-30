@@ -155,8 +155,14 @@ describe("executeToolCall checks the AI's arguments before anything runs", () =>
 });
 
 describe("grouping", () => {
-  const entry = (date: string, cents: number, category: string | null = null): EntryRow => ({
+  const entry = (
+    date: string,
+    cents: number,
+    category: string | null = null,
+    spaceId = "s",
+  ): EntryRow => ({
     id: date + cents,
+    spaceId,
     type: "expense",
     amountCents: cents,
     gstCents: 0,
@@ -195,6 +201,15 @@ describe("grouping", () => {
     expect(groupEntries(entries, "category")).toEqual([
       { name: "Uncategorised", total: "$9.00", count: 1 },
       { name: "Fuel", total: "$4.00", count: 2 },
+    ]);
+  });
+
+  it("totals each Space by name, biggest first (step 4.7)", () => {
+    const names = { k: "Maya's Kitchen", p: "Personal" };
+    const entries = [entry("2026-11-01", 500, null, "p"), entry("2026-11-02", 900, null, "k")];
+    expect(groupEntries(entries, "space", names)).toEqual([
+      { name: "Maya's Kitchen", total: "$9.00", count: 1 },
+      { name: "Personal", total: "$5.00", count: 1 },
     ]);
   });
 

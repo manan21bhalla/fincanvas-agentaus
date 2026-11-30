@@ -5,18 +5,18 @@ and suggestions. Phase 4.
 
 **Status**
 
-| Step | Part                                                                     | Status      |
-| ---- | ------------------------------------------------------------------------ | ----------- |
-| 4.1  | The blueprint schema (with the chart recipe schema, 6.1)                 | Done        |
-| 4.2  | `applyBlueprint` and `POST /api/spaces`                                  | Done        |
-| 4.3  | 10 templates, each a blueprint                                           | Planned     |
-| 4.4  | Template picker screen                                                   | Planned     |
-| 4.5  | From a sentence: the AI writes a blueprint with `extract`, user previews | Planned     |
-| 4.6  | From blank: `blankBlueprint(name)`                                       | Schema done |
-| 4.7  | Linked Spaces: read tools take Space ids, the server checks each link    | Next        |
-| 4.8  | Overview Space                                                           | Planned     |
-| 4.9  | Money-only guard                                                         | Planned     |
-| 4.10 | Gate (needs charts drawn, 6.7)                                           | Waits       |
+| Step | Part                                                                      | Status                               |
+| ---- | ------------------------------------------------------------------------- | ------------------------------------ |
+| 4.1  | The blueprint schema (with the chart recipe schema, 6.1)                  | Done                                 |
+| 4.2  | `applyBlueprint` and `POST /api/spaces`                                   | Done                                 |
+| 4.3  | 10 templates, each a blueprint                                            | Planned                              |
+| 4.4  | Template picker screen                                                    | Planned                              |
+| 4.5  | From a sentence: the AI writes a blueprint with `extract`, user previews  | Planned                              |
+| 4.6  | From blank: `blankBlueprint(name)`                                        | Schema done                          |
+| 4.7  | Linked Spaces: `query_entries` reads linked Spaces, checked on every read | Read side done; settings screen next |
+| 4.8  | Overview Space                                                            | Planned                              |
+| 4.9  | Money-only guard                                                          | Planned                              |
+| 4.10 | Gate (needs charts drawn, 6.7)                                            | Waits                                |
 
 ## The idea
 
@@ -123,3 +123,45 @@ month means next month; a fixed "1–30 November" would go stale.
 Tests: `packages/engine/tests/apply-blueprint.test.ts` (every row and how they join up, blank,
 bad blueprint, taken names, rollback part-way, Overview links that never reach another user's or
 a deleted Space) and `apps/api/tests/routes/spaces.test.ts`.
+
+## Reading linked Spaces (4.7)
+
+A Space can **read** the Spaces it links to (`space_links`, from → to). Only reading: saving,
+changing and deleting only ever happen in the run's own Space, because the write tools take no
+Space at all.
+
+**`query_entries` takes `spaces`**, a list of Space names (names are unique per user, decision 55,
+and the AI already sees them under `linked_spaces`). On every call, our code works out which
+Spaces may be read, straight from the database:
+
+- the run's own Space, plus
+- each Space it links to that **belongs to the same user** and **isn't deleted**.
+
+A name outside that list is refused, saying which Spaces can be read. A removed link stops reads
+at once; a link to someone else's Space (which should never exist) is never followed.
+
+**Default:** with `spaces` left out, a normal Space reads only itself. An **Overview** (template
+`overview`) reads itself and every Space it links to, so "How much did I earn in November?" in
+Maya's Overview gives **$13,039.50** from Maya's Kitchen instead of $0.00.
+
+**Across several Spaces:**
+
+| What                | How                                                                                         |
+| ------------------- | ------------------------------------------------------------------------------------------- |
+| Totals              | All the Spaces read, by our code                                                            |
+| `group_by: "space"` | A subtotal per Space, biggest first                                                         |
+| Categories, contact | Matched by name in every Space read: "Fees" in two Spaces counts both                       |
+| Example rows        | Each says which Space it came from                                                          |
+| `spaces` in result  | Which Spaces the figures came from (an Overview's own name left out)                        |
+| Transfers           | Refused: money moved between Spaces cancels out when combined, so ask about one Space       |
+| The step's label    | Names them: "Pulling income from Maya's Kitchen and Personal for November 2026"             |
+| Tapping the step    | Lists the entries from every Space read (any of the user's own Spaces, never anyone else's) |
+
+The AI's side: rule 9 in the system prompt (version 4) and `is_overview` in the Space data.
+
+Tests: `packages/engine/tests/tools/linked-spaces.test.ts` (default and named reads, per-Space
+totals, categories and contacts across Spaces, transfers, deleted and other users' Spaces, a
+removed link, tapping the step).
+
+**Still to do in 4.7:** a setting where the user ticks which Spaces a Space may read (today links
+come from blueprints: an Overview links to everything, and new Spaces join Overviews).

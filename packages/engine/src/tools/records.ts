@@ -53,6 +53,7 @@ export async function findContact(
 /** The columns every entry tool reads. */
 export const entrySelect = {
   id: true,
+  spaceId: true,
   type: true,
   amountCents: true,
   gstCents: true,
@@ -69,6 +70,7 @@ export const entrySelect = {
 
 export interface EntryRow {
   id: string;
+  spaceId: string;
   type: "income" | "expense" | "transfer";
   amountCents: number;
   gstCents: number;
