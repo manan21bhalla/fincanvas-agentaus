@@ -115,6 +115,12 @@ export interface ExtractRequest<S extends z.ZodType> {
   description?: string;
   /** Usually "low": extraction is a simple job. */
   reasoning_effort: ReasoningEffort;
+  /**
+   * The most output tokens the reply may use, reasoning included. Agentaus stops there with
+   * finish_reason "length", and the cut-off JSON fails as "invalid_output". Seen live: a payslip
+   * reading sometimes runs away to 11,000 tokens (about 100 seconds and 8 cents) instead of 400.
+   */
+  max_completion_tokens?: number;
 }
 
 export interface ExtractResult<T> {

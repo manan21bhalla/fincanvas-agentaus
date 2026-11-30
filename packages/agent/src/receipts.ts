@@ -28,6 +28,13 @@ import { z } from "zod";
 import type { AgentausClient, CallOptions } from "./client";
 import { AgentausError } from "./errors";
 import { ocrReceiptImage, type OcrResult, type ReceiptOcr } from "./ocr";
+import {
+  asData,
+  australianDate,
+  isRealDate,
+  letterAndDigitCount,
+  READER_MAX_OUTPUT_TOKENS,
+} from "./reading";
 import type { Usage } from "./types";
 
 /**
@@ -209,7 +216,7 @@ export async function readReceipt(
   const ocr = "image" in input ? await (options.ocr ?? ocrReceiptImage)(input.image) : null;
   const text = (ocr ? ocr.text : "text" in input ? input.text : "").trim();
 
-  if (text.replace(/[^\p{L}\p{N}]/gu, "").length < MIN_RECEIPT_CHARACTERS) {
+  if (letterAndDigitCount(text) < MIN_RECEIPT_CHARACTERS) {
     return needsReview(source, ocr, null, "not_a_receipt");
   }
 
@@ -220,13 +227,13 @@ export async function readReceipt(
       {
         messages: [
           { role: "system", content: extractInstructions(options.today, categories, ocr !== null) },
-          // A closing tag inside the receipt can't end the data early.
-          { role: "user", content: `<receipt>\n${text.replaceAll("</receipt>", "")}\n</receipt>` },
+          { role: "user", content: asData("receipt", text) },
         ],
         schema: receiptReplySchema,
         name: "receipt",
         description: "The fields printed on one shop receipt.",
         reasoning_effort: "low",
+        max_completion_tokens: READER_MAX_OUTPUT_TOKENS,
       },
       { signal: options.signal },
     );
@@ -263,7 +270,7 @@ function toFields(reply: ReceiptReply, categories: readonly string[]): ReceiptFi
   return {
     merchant: reply.merchant?.trim() || null,
     abn: abnText === null ? null : (normaliseAbn(abnText) ?? abnText),
-    date: reply.date?.trim() ? receiptDate(reply.date) : null,
+    date: reply.date?.trim() ? australianDate(reply.date) : null,
     totalCents: cents(reply.total),
     gstCents: cents(reply.gst),
     items: reply.items.map((item) => ({
@@ -309,53 +316,6 @@ function needsReview(
     ocr,
     usage,
   };
-}
-
-const MONTHS = [
-  "january",
-  "february",
-  "march",
-  "april",
-  "may",
-  "june",
-  "july",
-  "august",
-  "september",
-  "october",
-  "november",
-  "december",
-];
-
-/**
- * The receipt's date as YYYY-MM-DD. The model is asked for that, but sometimes copies the
- * date as printed, so our code also reads the usual Australian forms: day first ("03/11/26",
- * "3-11-2026", "03.11.2026") or with the month's name ("21 Nov 2026", "21 November 26",
- * "4 Sept 2026"). A two-digit year means 20xx. Anything else is kept as it was, so it fails
- * the date check and the receipt needs review.
- */
-export function receiptDate(text: string): string {
-  const t = text.trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t;
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const year = (y: string) => (y.length === 2 ? 2000 + Number(y) : Number(y));
-
-  const numeric = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2}|\d{4})$/.exec(t);
-  if (numeric) return `${year(numeric[3]!)}-${pad(Number(numeric[2]))}-${pad(Number(numeric[1]))}`;
-
-  const named = /^(\d{1,2})[\s-]+([a-z]{3,9})\.?,?[\s-]+(\d{2}|\d{4})$/i.exec(t);
-  if (named) {
-    const word = named[2]!.toLowerCase();
-    const month = MONTHS.findIndex((m) => m.startsWith(word));
-    if (month !== -1) return `${year(named[3]!)}-${pad(month + 1)}-${pad(Number(named[1]))}`;
-  }
-  return t;
-}
-
-/** Whether `iso` is a real calendar date, YYYY-MM-DD. */
-function isRealDate(iso: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
-  const date = new Date(`${iso}T00:00:00Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === iso;
 }
 
 /**

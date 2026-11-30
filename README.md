@@ -125,23 +125,29 @@ streams, the tokens and the cost (about 0.3 to 0.8 cents a question), and saves 
 one. Risky actions such as deleting never happen until the user approves the card. See [the agent loop](docs/internals/agent-loop.md) for how it
 works and what each tool does.
 
-### Trying the receipt reader
+### Trying the receipt and payslip readers
 
 Phase 5 has started: `readReceipt` turns a receipt's text or photo into checked fields (shop,
-ABN, date, total, GST, items, a suggested category), or "needs review" with the reasons. There's
-no upload screen yet (step 5.5), so try it from the terminal, with your key in `apps/api/.env`:
+ABN, date, total, GST, items, a suggested category), and `readPayslip` turns a payslip PDF
+(text or scanned), photo or text into gross, tax, deductions, net, super, hours and the pay
+period. Anything that doesn't check out comes back "needs review" with the reasons. There's no
+upload screen yet (step 5.5), so try them from the terminal, with your key in `apps/api/.env`:
 
 ```bash
 pnpm --filter @fincanvas/agent try-receipt                    # 5 sample receipts with known answers, PASS/FAIL
 pnpm --filter @fincanvas/agent try-receipt -- --photos        # the same 5, as imperfect photos
 pnpm --filter @fincanvas/agent try-receipt -- my-receipt.txt  # your own receipt, typed out
 pnpm --filter @fincanvas/agent try-receipt -- my-receipt.jpg  # your own photo (JPEG, PNG or WebP)
+pnpm --filter @fincanvas/agent try-payslip                    # 5 made-up payslip PDFs with known answers
+pnpm --filter @fincanvas/agent try-payslip -- my-payslip.pdf  # your own payslip (PDF, photo or .txt)
 ```
 
-About 1 cent a receipt. Agentaus can't take images, so a photo's text is read on your own
+About 1 cent a receipt, and 0.3 to 1.6 cents a payslip (Agentaus is asked up to 3 times until the
+pay adds up). Agentaus can't take images, so a photo's text is read on your own
 machine with Tesseract (free OCR, nothing to set up: `pnpm install` brings it), and only the
-text goes to Agentaus. See [receipts](docs/internals/receipts.md) for how it works and what it
-checks, and [shortcomings](docs/shortcomings.md) for why.
+text goes to Agentaus. PDFs are read on your machine too (Mozilla's pdfjs). See
+[receipts](docs/internals/receipts.md) for how it works and what it checks, and
+[shortcomings](docs/shortcomings.md) for why.
 
 ### Repo layout
 

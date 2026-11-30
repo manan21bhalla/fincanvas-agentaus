@@ -125,7 +125,7 @@ Goal: money data goes in by sentence, photo or PDF, never a form.
 - [x] **5.1** Receipt reader (`packages/agent`): image analysis, JSON fields, checks; failures are
       "needs review" · _photos through our own OCR, since Agentaus can't take images
       ([shortcomings](shortcomings.md))_
-- [ ] **5.2** Payslip reader: PDF text; scanned PDFs through the image path · _can start now_
+- [x] **5.2** Payslip reader: PDF text; scanned PDFs through the image path
 - [ ] **5.3** Test sets and accuracy script: 30 receipts, 10 payslips in `evals/` · _can start now_
       Done when: 9 out of 10 receipts need no edits.
 - [ ] **5.4** Private file storage: MinIO locally, Australian region in production, signed URLs

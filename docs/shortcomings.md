@@ -7,12 +7,14 @@ fix it. Add to this page when you find one. When one is fixed, say so and when.
 Smaller ideas and known drawbacks of our own code are in [improvements](improvements.md). What
 we've measured about Agentaus is in [the Agentaus notes](agentaus-notes.md).
 
-| #   | Shortcoming                                                            | Workaround                                | Status         |
-| --- | ---------------------------------------------------------------------- | ----------------------------------------- | -------------- |
-| 1   | [Agentaus can't take images](#1-agentaus-cant-take-images)             | OCR with Tesseract on our server          | Worked around  |
-| 2   | [OCR misreads hard photos](#2-ocr-misreads-hard-photos)                | Checks, confidence, and the confirm card  | Measure in 5.3 |
-| 3   | [iPhone HEIC photos can't be read](#3-iphone-heic-photos-cant-be-read) | Ask for JPEG; browsers usually convert    | Open           |
-| 4   | [Receipts in other currencies](#4-receipts-in-other-currencies)        | Marked "needs review", never saved as AUD | Open           |
+| #   | Shortcoming                                                                           | Workaround                                  | Status         |
+| --- | ------------------------------------------------------------------------------------- | ------------------------------------------- | -------------- |
+| 1   | [Agentaus can't take images](#1-agentaus-cant-take-images)                            | OCR with Tesseract on our server            | Worked around  |
+| 2   | [OCR misreads hard photos](#2-ocr-misreads-hard-photos)                               | Checks, confidence, and the confirm card    | Measure in 5.3 |
+| 3   | [iPhone HEIC photos can't be read](#3-iphone-heic-photos-cant-be-read)                | Ask for JPEG; browsers usually convert      | Open           |
+| 4   | [Receipts in other currencies](#4-receipts-in-other-currencies)                       | Marked "needs review", never saved as AUD   | Open           |
+| 5   | [Agentaus JSON is unreliable on payslips](#5-agentaus-json-is-unreliable-on-payslips) | The sum check, up to 3 tries, an output cap | Worked around  |
+| 6   | [Payslip super and hours aren't checked](#6-payslip-super-and-hours-arent-checked)    | Shown on the confirm card                   | Open           |
 
 ## 1. Agentaus can't take images
 
@@ -35,7 +37,8 @@ work. We tested it on 29 and 30 November 2026, about 18 calls in all:
 Details of every request: [Agentaus notes](agentaus-notes.md#receipt-reading-agentaus_image_analyse).
 
 **What it means.** Without a workaround, "snap a receipt" (step 5.5) and scanned payslips (5.2)
-can't work. And if we'd trusted the guide's route, users would get believable fake entries.
+can't work. (Scanned payslips use the same workaround: the page is drawn as an image and read
+with OCR. See [receipts](internals/receipts.md#the-payslip-reader-step-52).) And if we'd trusted the guide's route, users would get believable fake entries.
 
 **Workaround (30 November 2026): we read the photo's text ourselves, then send only the text.**
 
@@ -131,3 +134,52 @@ as AUD.
 
 **What would fix it.** Saving the original amount and currency, and converting at the day's
 rate. Not planned yet.
+
+## 5. Agentaus JSON is unreliable on payslips
+
+**What's wrong.** `extract()` asks Agentaus for JSON in a set shape (`response_format:
+json_schema`). For receipts (8 fields) it's right nearly every time. For payslips (12 fields,
+including a list of deductions) it isn't. Measured on 30 November 2026 with `try-payslip`, one
+try was right only about half to five sixths of the time:
+
+- **Tax and super counted twice**: "PAYG tax withheld" and "Superannuation guarantee" listed as
+  deductions as well as in their own fields.
+- **A deduction missed** ("Union fees $25.00"), though OCR had read the line perfectly.
+- **Scrambled JSON**: field names as values (`"period_start": "super"`).
+- **`@@OMITTED@@`** in place of the ABN, dates and amounts. Agentaus seems to hide what it takes
+  for personal details (our sample has an employee's name on it). This isn't documented.
+- **Runaway replies**: one try wrote 11,434 output tokens instead of about 400 (about 100
+  seconds and 8 cents). Two more hit our 120-second time limit.
+- `reasoning_effort: "high"` was **worse**: 4 of 6 wrong, 11 to 29 seconds, twice the cost.
+
+**What it means.** Taken at its word, a payslip reading would often be wrong, or slow and dear.
+
+**Workaround.** The payslip has its own answer key: gross − tax − deductions must equal net, to
+the cent. A wrong reading almost never adds up by chance. So:
+
+- Up to **3 tries**, stopping at the first that passes every check, keeping the best; and
+  stopping early when two tries agree (then the payslip itself is wrong, and asking again won't
+  help).
+- Our code drops "deductions" whose name and amount match the tax or the super.
+- `@@OMITTED@@` counts as not read.
+- Every reading is capped at **2,500 output tokens** (`max_completion_tokens`, which Agentaus
+  honours), so a runaway is cut off at about 20 seconds and 1.7 cents and counts as unreadable.
+
+Result: **10 of 10 right** over the 5 samples twice. A good payslip usually takes 1 try (5 to 12
+s, 0.3 cents), sometimes 2 or 3 (up to about 40 s, 1.6 cents).
+
+**What would fix it.** Agentaus following the JSON schema strictly. Until then, if real payslips
+(step 5.3) still need many tries, the next step is to ask the AI only _which line_ holds each
+figure and take the amounts from the text ourselves, so it never copies a number.
+
+## 6. Payslip super and hours aren't checked
+
+**What's wrong.** The sum check covers gross, tax, deductions and net. The employer's super and
+the hours are outside it, so if the AI misses or misreads one, no check notices. Seen once in 10
+live runs: super left empty.
+
+**Workaround.** Neither changes the income entry (that's gross and net). Both are shown on the
+confirm card for the user to check.
+
+**What would fix it.** A super check against the super guarantee rate (12% of ordinary-time
+earnings from July 2025), if real payslips show it's worth it.

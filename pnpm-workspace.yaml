@@ -61,6 +61,11 @@ catalog:
   tesseract.js: ^7.0.0
   "@tesseract.js-data/eng": ^1.0.0
   sharp: ^0.35.0
+  # Reading payslip PDFs (packages/agent): Mozilla's PDF reader for the text, and a canvas to
+  # draw a scanned page as an image for OCR. pdf-lib only makes test PDFs.
+  pdfjs-dist: ^6.5.0
+  "@napi-rs/canvas": ^1.2.0
+  pdf-lib: ^1.17.1
 
   # Web app
   next: 16.4.6

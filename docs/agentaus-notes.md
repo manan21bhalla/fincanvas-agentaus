@@ -177,8 +177,24 @@ Before building the receipt reader (Phase 5, step 5.1). About 5 calls, roughly A
 Measured on 30 November 2026 with `try-receipt`'s 5 samples: **5 of 5 right** once our code
 reads day-first dates. 3 to 6 seconds, about 4,700 tokens in and 140 to 330 out, about 1 cent
 each. One run copied a date as printed ("03/11/2026" for "03/11/26") instead of YYYY-MM-DD,
-so `receiptDate` now converts the usual Australian forms. One run merged a fuel line and
+so `australianDate` now converts the usual Australian forms. One run merged a fuel line and
 dropped its discount line from `items`: items are for the card only, and the total was right.
+
+### `extract()` on payslips (step 5.2)
+
+Measured on 30 November 2026 with `try-payslip` (made-up payslip PDFs) at `reasoning_effort:
+"low"`: one try was right only about half to five sixths of the time. Tax and super were listed
+as deductions too, a deduction was missed, fields were scrambled (`"period_start": "super"`), and
+some values came back as **`@@OMITTED@@`**, which looks like an undocumented filter hiding
+personal details. One reply ran away to 11,434 output tokens (about 100 s, 8 cents).
+`reasoning_effort: "high"` was worse (4 of 6 wrong, 11 to 29 s). Workaround and results:
+[shortcomings](shortcomings.md#5-agentaus-json-is-unreliable-on-payslips).
+
+### Output caps
+
+`max_tokens` and `max_completion_tokens` both work (30 November 2026): with a cap of 40, the reply
+stopped at 40 output tokens with `finish_reason: "length"` and empty content (the reasoning used
+them all). The readers send `max_completion_tokens: 2500`.
 
 ## Not measured yet
 

@@ -2,13 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createAgentausClient } from "../src/client";
 import { AgentausError } from "../src/errors";
 import type { OcrResult } from "../src/ocr";
-import {
-  OCR_MIN_CONFIDENCE,
-  checkReceipt,
-  readReceipt,
-  receiptDate,
-  type ReceiptFields,
-} from "../src/receipts";
+import { OCR_MIN_CONFIDENCE, checkReceipt, readReceipt, type ReceiptFields } from "../src/receipts";
 
 // fetch is mocked: no real calls. Real receipts are checked by scripts/try-receipt.ts.
 
@@ -101,6 +95,7 @@ describe("readReceipt from text", () => {
     expect(sent()).toHaveLength(1);
     expect(body.tools).toBeUndefined();
     expect(body.reasoning_effort).toBe("low");
+    expect(body.max_completion_tokens).toBe(2500);
     expect(body.response_format).toMatchObject({
       type: "json_schema",
       json_schema: { name: "receipt" },
@@ -307,28 +302,5 @@ describe("checkReceipt", () => {
   it("checks the ABN with the ATO's rule", () => {
     expect(codes({ abn: "88000014676" })).toEqual(["invalid_abn"]);
     expect(codes({ abn: "8800001467" })).toEqual(["invalid_abn"]);
-  });
-});
-
-describe("receiptDate", () => {
-  it("reads Australian dates, day first, into YYYY-MM-DD", () => {
-    expect(receiptDate("2026-11-03")).toBe("2026-11-03");
-    expect(receiptDate("03/11/2026")).toBe("2026-11-03"); // what Agentaus sent back for a fuel receipt
-    expect(receiptDate("3/11/26")).toBe("2026-11-03");
-    expect(receiptDate("03-11-2026")).toBe("2026-11-03");
-    expect(receiptDate("03.11.26")).toBe("2026-11-03");
-    expect(receiptDate("21 Nov 2026")).toBe("2026-11-21");
-    expect(receiptDate("21 November 26")).toBe("2026-11-21");
-    expect(receiptDate("4 Sept 2026")).toBe("2026-09-04");
-    expect(receiptDate("4-Sep-2026")).toBe("2026-09-04");
-  });
-
-  it("keeps anything else as it was, so it fails the date check", () => {
-    expect(receiptDate("21 Novxyz 2026")).toBe("21 Novxyz 2026");
-    expect(receiptDate("yesterday")).toBe("yesterday");
-    // 31/02 reads as 2026-02-31, which isn't a real date.
-    expect(checkReceipt({ ...okFields, date: receiptDate("31/02/2026") }, TODAY)).toMatchObject([
-      { code: "invalid_date" },
-    ]);
   });
 });

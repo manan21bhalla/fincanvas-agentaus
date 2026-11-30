@@ -173,3 +173,28 @@ describe("parseExtraction", () => {
     expect(parseExtraction('\n {"a":1} \n\n', z.object({ a: z.number() }))).toEqual({ a: 1 });
   });
 });
+
+describe("extract's output cap", () => {
+  it("sends max_completion_tokens only when it's given", async () => {
+    const { client, fetch } = clientAnswering(JSON.stringify(goodReceipt));
+    const request = { messages, schema: receiptSchema, name: "receipt" } as const;
+    await client.extract({ ...request, reasoning_effort: "low" });
+    await client.extract({ ...request, reasoning_effort: "low", max_completion_tokens: 2500 });
+    const [first, second] = fetch.mock.calls.map((c) => JSON.parse(c[1]?.body as string));
+    expect(first).not.toHaveProperty("max_completion_tokens");
+    expect(second.max_completion_tokens).toBe(2500);
+  });
+
+  it("turns a reply cut off at the cap into invalid_output", async () => {
+    const { client } = clientAnswering('{"merchant":"Woolworths","total_cents":45');
+    await expect(
+      client.extract({
+        messages,
+        schema: receiptSchema,
+        name: "receipt",
+        reasoning_effort: "low",
+        max_completion_tokens: 40,
+      }),
+    ).rejects.toMatchObject({ code: "invalid_output" });
+  });
+});

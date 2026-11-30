@@ -11,11 +11,14 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "try-receipt": "tsx --env-file-if-exists=../../apps/api/.env scripts/try-receipt.ts"
+    "try-receipt": "tsx --env-file-if-exists=../../apps/api/.env scripts/try-receipt.ts",
+    "try-payslip": "tsx --env-file-if-exists=../../apps/api/.env scripts/try-payslip.ts"
   },
   "dependencies": {
     "@fincanvas/shared": "workspace:*",
+    "@napi-rs/canvas": "catalog:",
     "@tesseract.js-data/eng": "catalog:",
+    "pdfjs-dist": "catalog:",
     "sharp": "catalog:",
     "tesseract.js": "catalog:",
     "zod": "catalog:"
@@ -24,6 +27,7 @@
     "@fincanvas/config": "workspace:*",
     "@types/node": "catalog:",
     "eslint": "catalog:",
+    "pdf-lib": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
