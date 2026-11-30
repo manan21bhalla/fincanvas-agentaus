@@ -7,14 +7,15 @@ say how they **work**.
 Kept up to date as we build: a pull request that changes how something works inside updates the
 page here in the same PR.
 
-| Page                              | Read it when you want to know                                                                           |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| [Codebase map](codebase-map.md)   | What every folder and important file is for, and who may import whom                                    |
-| [Request flows](request-flows.md) | Step by step, what happens when a page loads, someone signs in, a protected route runs, a reply streams |
-| [Agent loop](agent-loop.md)       | How a prompt becomes an answer (Phase 2), and which parts exist yet                                     |
-| [Live feed](live-feed.md)         | The events a run streams, how steps get their labels and summaries, and how far Phase 3 has got         |
-| [Recipes](recipes.md)             | How to add a route, a table, a migration, a test, a page, a setting                                     |
-| [Decisions](decisions.md)         | Why we chose what we chose, and what we turned down                                                     |
+| Page                                              | Read it when you want to know                                                                           |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| [Codebase map](codebase-map.md)                   | What every folder and important file is for, and who may import whom                                    |
+| [Request flows](request-flows.md)                 | Step by step, what happens when a page loads, someone signs in, a protected route runs, a reply streams |
+| [Agent loop](agent-loop.md)                       | How a prompt becomes an answer (Phase 2), and which parts exist yet                                     |
+| [Live feed](live-feed.md)                         | The events a run streams, how steps get their labels and summaries, and how far Phase 3 has got         |
+| [Spaces and blueprints](spaces-and-blueprints.md) | How a new Space gets its categories, boards, charts, goals and suggestions; how far Phase 4 has got     |
+| [Recipes](recipes.md)                             | How to add a route, a table, a migration, a test, a page, a setting                                     |
+| [Decisions](decisions.md)                         | Why we chose what we chose, and what we turned down                                                     |
 
 ## The idea in one paragraph
 

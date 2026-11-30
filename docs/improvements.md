@@ -64,7 +64,7 @@ Anyone can add to it.
       Spaces are big. · **Later** · Move to SQL `SUM` / `GROUP BY` when needed.
 - [ ] **Undo for edits.** `update_entry` runs without approval (decided); an "Undo" on the step,
       restoring the before values from `audit_log`, would make that safe. · **Soon** · 3.5 or 5.6.
-- [ ] **Record the `update_entry` decision** as #40 in
+- [x] **Record the `update_entry` decision** as #47 (Phase 3 used up to #46) in
       [internals/decisions.md](internals/decisions.md). · **Now**
 
 ## Frontend

@@ -65,16 +65,18 @@ Next.js 16 (App Router). Talks only to the API, over the same address.
 
 No Node-only code. Every shape both sides read lives here as a Zod schema.
 
-| File                                | What it's for                                                                                                       |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `src/money.ts`                      | **All money maths**: cents, GST (one-eleventh, ATO rounding), multiplying by quantities, parsing and formatting AUD |
-| `src/me.ts`                         | The shape of `GET /api/me`                                                                                          |
-| `src/auth.ts`                       | Password length rules (the API and the sign-up form both use them)                                                  |
-| `src/health.ts`, `src/dev-hello.ts` | Shapes for the health check and the streaming test                                                                  |
-| `src/live-feed.ts`                  | The live feed's events (step 3.1): one Zod schema each, the `LiveFeedEvent` type, and `parseLiveFeedEvent`          |
-| `src/live-feed-state.ts`            | `applyLiveFeedEvent`, `startFeed`, `feedFromRun`: what the feed shows, as pure functions the page draws             |
-| `src/runs.ts`                       | Shapes of the run endpoints: history, run detail, step detail with its entries, approvals                           |
-| `src/sse.ts`                        | Reading and writing server-sent events (streaming)                                                                  |
+| File                                | What it's for                                                                                                         |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `src/money.ts`                      | **All money maths**: cents, GST (one-eleventh, ATO rounding), multiplying by quantities, parsing and formatting AUD   |
+| `src/me.ts`                         | The shape of `GET /api/me`                                                                                            |
+| `src/auth.ts`                       | Password length rules (the API and the sign-up form both use them)                                                    |
+| `src/health.ts`, `src/dev-hello.ts` | Shapes for the health check and the streaming test                                                                    |
+| `src/live-feed.ts`                  | The live feed's events (step 3.1): one Zod schema each, the `LiveFeedEvent` type, and `parseLiveFeedEvent`            |
+| `src/live-feed-state.ts`            | `applyLiveFeedEvent`, `startFeed`, `feedFromRun`: what the feed shows, as pure functions the page draws               |
+| `src/runs.ts`                       | Shapes of the run endpoints: history, run detail, step detail with its entries, approvals                             |
+| `src/sse.ts`                        | Reading and writing server-sent events (streaming)                                                                    |
+| `src/charts/recipe.ts`              | The chart recipe (6.1): what a chart shows, as fixed options; relative ranges only; refuses mixes that can't be drawn |
+| `src/blueprint.ts`                  | The Space blueprint (4.1): everything a new Space starts with, cross-checked; amounts as text become cents            |
 
 ## packages/db: the database
 

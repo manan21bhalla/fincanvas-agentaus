@@ -20,14 +20,14 @@ ticks made there stayed on one machine.
 
 ## Where we are
 
-| Phase                                  | Status                                              |
-| -------------------------------------- | --------------------------------------------------- |
-| 0 · Setup                              | Mostly done: 0.9, 0.11, 0.12 left                   |
-| 1 · Data model                         | **Done**                                            |
-| 2 · Agent loop                         | **Done**                                            |
-| 3 · Live feed                          | **Done**: gate passed 3/3. Try it at `/spaces/<id>` |
-| 4 · Spaces                             | Next                                                |
-| 5.1–5.3, 8.1, 10.2, 12.1, 7.1–7.4, 6.1 | Can start now, no database or loop needed           |
+| Phase                             | Status                                              |
+| --------------------------------- | --------------------------------------------------- |
+| 0 · Setup                         | Mostly done: 0.9, 0.11, 0.12 left                   |
+| 1 · Data model                    | **Done**                                            |
+| 2 · Agent loop                    | **Done**                                            |
+| 3 · Live feed                     | **Done**: gate passed 3/3. Try it at `/spaces/<id>` |
+| 4 · Spaces                        | In progress (Taran): 4.1 done, 4.2 next             |
+| 5.1–5.3, 8.1, 10.2, 12.1, 7.1–7.4 | Can start now, no database or loop needed           |
 
 ---
 
@@ -104,7 +104,10 @@ Goal: users watch each step appear and can tap one to see the data behind it.
 
 Goal: create a Space three ways, link Spaces, and build an Overview.
 
-- [ ] **4.1** Blueprint schema (Zod, in `shared`) · _needs 6.1_
+**(Taran, in progress.)** Order: 4.1 → 4.2 → 4.7 → 4.3 → 4.4 → 4.5 → 4.6 → 4.8 → 4.9. The gate (4.10)
+waits for charts to be drawn (6.7).
+
+- [x] **4.1** Blueprint schema (Zod, in `shared`), with the chart recipe schema (6.1)
 - [ ] **4.2** `applyBlueprint`: validate and create everything in one transaction
 - [ ] **4.3** 10 templates: Job or Gig, Personal Budget, Savings Goal, Freelancer, Small Business,
       Rental Property, Event Budget, Shared House, Tax Time, Overview
@@ -139,7 +142,7 @@ Goal: money data goes in by sentence, photo or PDF, never a form.
 
 Goal: "Show my sales growth this year" puts a living chart on a board that updates itself.
 
-- [ ] **6.1** Chart recipe schema (`shared/src/charts`) · _can start now_
+- [x] **6.1** Chart recipe schema (`shared/src/charts`), done early with 4.1
 - [ ] **6.2** Recipe compiler: recipe to safe, parameterised SQL; the AI never writes SQL
 - [ ] **6.3** Comparison maths: change in dollars and percent, with the money helpers
 - [ ] **6.4** `create_chart` / `update_chart` tools
