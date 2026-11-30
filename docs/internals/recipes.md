@@ -44,6 +44,14 @@ Step-by-step ways to add common things, following how the codebase already does 
 3. Call the API with relative URLs (`/api/...`) and parse responses with the schema from `shared`.
 4. Never import `@fincanvas/db` or `@fincanvas/agent` (lint stops you).
 
+## Showing an API error on a page
+
+When a `fetch` to our API fails, show `await responseErrorMessage(res)` (from `@fincanvas/shared`):
+it uses the API's own JSON `error` when there is one, and otherwise a plain message for the status,
+such as "FinCanvas isn't answering right now. It may be restarting, so try again in a moment." for a
+502 from Caddy. When `fetch` itself throws a `TypeError` (no answer at all), show
+`UNREACHABLE_MESSAGE`. Never show a status code on its own.
+
 ## A new setting (environment variable)
 
 1. Add it to the Zod schema in `apps/api/src/env.ts`, with a comment and a safe default where

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { loadEnv } from "../src/env";
+import { readFileSync } from "node:fs";
+import { EXAMPLE_AUTH_SECRET, loadEnv } from "../src/env";
 
 const LOGIN = {
   DATABASE_URL: "postgresql://user:pass@localhost:5432/fincanvas",
@@ -46,5 +47,16 @@ describe("loadEnv", () => {
     expect(() => loadEnv({ PORT: "abc" })).toThrow(/PORT/);
     expect(() => loadEnv({ ENABLE_DEV_ROUTES: "yes" })).toThrow(/ENABLE_DEV_ROUTES/);
     expect(() => loadEnv({ AGENTAUS_BASE_URL: "not a url" })).toThrow(/AGENTAUS_BASE_URL/);
+  });
+
+  it("takes the example secret for local use, but refuses it in production", () => {
+    const example = { DATABASE_URL: LOGIN.DATABASE_URL, BETTER_AUTH_SECRET: EXAMPLE_AUTH_SECRET };
+    expect(loadEnv(example).BETTER_AUTH_SECRET).toBe(EXAMPLE_AUTH_SECRET);
+    expect(() => loadEnv({ NODE_ENV: "production", ...example })).toThrow(/example/);
+  });
+
+  it("has the same example secret as .env.example, so a fresh clone can sign in", () => {
+    const file = readFileSync(new URL("../.env.example", import.meta.url), "utf8");
+    expect(file).toContain(`BETTER_AUTH_SECRET=${EXAMPLE_AUTH_SECRET}`);
   });
 });

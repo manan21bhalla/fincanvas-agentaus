@@ -9,9 +9,11 @@ import {
   parseLiveFeedEvent,
   pendingActionListSchema,
   readSseEvents,
+  responseErrorMessage,
   runDetailSchema,
   runListSchema,
   startFeed,
+  UNREACHABLE_MESSAGE,
   type FeedState,
   type LiveFeedAction,
   type MeSpace,
@@ -29,12 +31,6 @@ const EXAMPLES = [
 ];
 
 const cents = (microAud: number) => `${(microAud / 10_000).toFixed(2)} cents`;
-
-/** The error message from a JSON reply, or a plain one from the status. */
-async function apiError(res: Response): Promise<string> {
-  const body = (await res.json().catch(() => null)) as { error?: string } | null;
-  return body?.error ?? `The API answered HTTP ${res.status}.`;
-}
 
 type Load =
   | { kind: "loading" }
@@ -135,7 +131,7 @@ function HistoryItem({
     setOpen(true);
     if (feed) return;
     const res = await fetch(`/api/runs/${run.id}`, { cache: "no-store" });
-    if (!res.ok) return setError(await apiError(res));
+    if (!res.ok) return setError(await responseErrorMessage(res));
     setFeed(feedFromRun(runDetailSchema.parse(await res.json())));
   }
 
@@ -199,7 +195,7 @@ export function SpaceFeed({ spaceId }: { spaceId: string }) {
     fetch("/api/me", { signal, cache: "no-store" })
       .then(async (res) => {
         if (res.status === 401) return setLoad({ kind: "signed-out" });
-        if (!res.ok) return setLoad({ kind: "error", message: await apiError(res) });
+        if (!res.ok) return setLoad({ kind: "error", message: await responseErrorMessage(res) });
         const space = meResponseSchema.parse(await res.json()).spaces.find((s) => s.id === spaceId);
         if (!space) return setLoad({ kind: "missing" });
         setLoad({ kind: "ready", space });
@@ -211,7 +207,7 @@ export function SpaceFeed({ spaceId }: { spaceId: string }) {
         if (runs.ok) setHistory(runListSchema.parse(await runs.json()).runs);
       })
       .catch(() => {
-        if (!signal.aborted) setLoad({ kind: "error", message: "Couldn't reach the API." });
+        if (!signal.aborted) setLoad({ kind: "error", message: UNREACHABLE_MESSAGE });
       });
     return () => controller.abort();
   }, [spaceId]);
@@ -243,7 +239,7 @@ export function SpaceFeed({ spaceId }: { spaceId: string }) {
         cache: "no-store",
       });
       if (!res.ok || !res.body || !res.headers.get("content-type")?.includes("text/event-stream")) {
-        update({ ...state, phase: "failed", message: await apiError(res) });
+        update({ ...state, phase: "failed", message: await responseErrorMessage(res) });
         return;
       }
       for await (const sse of readSseEvents(res.body)) {
@@ -266,7 +262,9 @@ export function SpaceFeed({ spaceId }: { spaceId: string }) {
       update({
         ...state,
         phase: "failed",
-        message: err instanceof Error ? err.message : "Something went wrong.",
+        // fetch throws a TypeError when there's no answer at all (offline, or the server down).
+        message:
+          err instanceof TypeError ? UNREACHABLE_MESSAGE : "Something went wrong. Try again.",
       });
     } finally {
       if (!controller.signal.aborted) void refreshHistory();
@@ -282,7 +280,7 @@ export function SpaceFeed({ spaceId }: { spaceId: string }) {
     });
     const outcome = res.ok
       ? actionResultSchema.parse(await res.json()).message
-      : await apiError(res);
+      : await responseErrorMessage(res);
     setCards((previous) =>
       previous.map((c) => (c.id === card.id ? { ...c, busy: false, outcome } : c)),
     );

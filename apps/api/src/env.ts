@@ -1,5 +1,11 @@
 import { z } from "zod";
 
+/**
+ * The secret in apps/api/.env.example, so a fresh clone can sign in locally without a step.
+ * Everyone who reads the repo knows it, so the API refuses it in production.
+ */
+export const EXAMPLE_AUTH_SECRET = "local-development-only-not-a-real-secret-0000";
+
 /** A "true"/"false" environment variable. Anything else is an error, so typos don't pass silently. */
 const booleanFlag = z.enum(["true", "false"]).transform((value) => value === "true");
 
@@ -55,6 +61,12 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
     // Production without login would serve an app nobody can sign in to: refuse to start.
     throw new Error(
       "Invalid environment variables:\nDATABASE_URL and BETTER_AUTH_SECRET are required in production",
+    );
+  }
+  if (env.NODE_ENV === "production" && env.BETTER_AUTH_SECRET === EXAMPLE_AUTH_SECRET) {
+    throw new Error(
+      "Invalid environment variables:\nBETTER_AUTH_SECRET is the example from .env.example: " +
+        "make a real one for production",
     );
   }
   return {
