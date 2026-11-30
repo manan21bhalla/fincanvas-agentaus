@@ -24,4 +24,5 @@ For developers: how it works inside, not just how to use it. Start at
 | [Recipes](internals/recipes.md)             | How to add a route, a table, a test, a page, a setting                                  |
 | [Decisions](internals/decisions.md)         | Why we chose what we chose                                                              |
 
-The build plan (phases, steps and who does what) is in the roadmap, outside this repo.
+The build plan, with every phase and step, who does it and what's done, is in the
+**[roadmap](roadmap.md)**. Tick steps there in the pull request that finishes them.
