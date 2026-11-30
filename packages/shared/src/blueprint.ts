@@ -216,10 +216,10 @@ export const spaceBlueprintSchema = z
     space: z.strictObject({
       name,
       description: z.string().trim().min(1).max(500).optional(),
-      /** The template it came from (4.3), e.g. "freelancer". Leave out for a sentence or blank. */
+      /** The template it came from (4.3), e.g. "small-business". Leave out for a sentence or blank. */
       template: z
         .string()
-        .regex(/^[a-z][a-z0-9_]*$/)
+        .regex(/^[a-z][a-z0-9-]*$/, 'A template name like "small-business"')
         .max(40)
         .optional(),
       business_name: z.string().trim().min(1).max(100).optional(),

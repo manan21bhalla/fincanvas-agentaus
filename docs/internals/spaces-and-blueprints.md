@@ -8,12 +8,12 @@ and suggestions. Phase 4.
 | Step | Part                                                                     | Status      |
 | ---- | ------------------------------------------------------------------------ | ----------- |
 | 4.1  | The blueprint schema (with the chart recipe schema, 6.1)                 | Done        |
-| 4.2  | `applyBlueprint`: check it, create everything in one transaction         | Next        |
+| 4.2  | `applyBlueprint` and `POST /api/spaces`                                  | Done        |
 | 4.3  | 10 templates, each a blueprint                                           | Planned     |
 | 4.4  | Template picker screen                                                   | Planned     |
 | 4.5  | From a sentence: the AI writes a blueprint with `extract`, user previews | Planned     |
 | 4.6  | From blank: `blankBlueprint(name)`                                       | Schema done |
-| 4.7  | Linked Spaces: read tools take Space ids, the server checks each link    | Planned     |
+| 4.7  | Linked Spaces: read tools take Space ids, the server checks each link    | Next        |
 | 4.8  | Overview Space                                                           | Planned     |
 | 4.9  | Money-only guard                                                         | Planned     |
 | 4.10 | Gate (needs charts drawn, 6.7)                                           | Waits       |
@@ -93,10 +93,33 @@ no categories on `net`, no comparison on a donut.
 **Why relative ranges only:** a chart on a board should keep itself up to date. "This month" next
 month means next month; a fixed "1–30 November" would go stale.
 
-## Next: `applyBlueprint` (4.2)
+## Creating it: `applyBlueprint` (4.2)
 
-Lives in `packages/engine` (it needs the database). Given a user and a checked blueprint, in one
-transaction: the Space, categories, boards and cards (each chart card gets its `chart_recipes` row),
-folders, goals (category names turned into ids), suggested tasks as open tasks, memories, and links
-to all the user's other Spaces when asked. Suggested automations are kept on the Space as
-suggestions for the user to switch on (10.5).
+`packages/engine/src/apply-blueprint.ts`, called by `POST /api/spaces` (see the
+[API reference](../api.md#post-apispaces)).
+
+1. **Check the blueprint** with `spaceBlueprintSchema`. Wrong → `BlueprintError` with one line per
+   problem (`goals.0.target: The amount must be more than $0`). Nothing is written.
+2. In **one transaction** (a failure anywhere leaves nothing behind):
+   1. **Name check**: the user has no other non-deleted Space with this name, ignoring capitals,
+      or `SpaceNameTakenError` (409). Names are unique so the user and the AI can tell Spaces
+      apart.
+   2. **The Space**, with `settings.suggestedAutomations` (offered later, never switched on).
+   3. **Categories**, then a name → id lookup.
+   4. **Goals**: amounts already in cents; category names → ids; start date today and deadline
+      "N months from today" **in the user's time zone** (31 Jan + 1 month → 28 Feb).
+   5. **Links**: an Overview blueprint (`"links": "all_my_spaces"`) reads every other non-deleted
+      Space of the same user; and **every existing Overview reads the new Space**, so "everything
+      together" stays true. Spaces are Overviews when their template is `overview`.
+   6. **Boards and cards**: each chart and number card gets its own `chart_recipes` row (the
+      recipe as checked, defaults filled in) and `chart_recipe_spaces` rows for the Spaces it
+      reads; goal cards point at their goal; note text and task-list titles go in `content`.
+   7. **Folders**, then their subfolders.
+   8. **Suggested tasks** as open tasks made by `system`, due "N days from today".
+   9. **Memories**, active.
+   10. **One audit row**: the Space was created, by whom, from which template, and the counts.
+3. Returns the new Space's id and the counts (`created`), which the screens show.
+
+Tests: `packages/engine/tests/apply-blueprint.test.ts` (every row and how they join up, blank,
+bad blueprint, taken names, rollback part-way, Overview links that never reach another user's or
+a deleted Space) and `apps/api/tests/routes/spaces.test.ts`.

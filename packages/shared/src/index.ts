@@ -9,3 +9,4 @@ export * from "./runs";
 export * from "./live-feed-state";
 export * from "./charts/index";
 export * from "./blueprint";
+export * from "./spaces";

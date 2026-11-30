@@ -112,6 +112,101 @@ combines). Schema: `meResponseSchema` in `packages/shared/src/me.ts`.
 
 401 when you're not signed in.
 
+## Spaces
+
+### `POST /api/spaces`
+
+**Needs login.** Creates a Space for you from a **blueprint** (step 4.2): the Space and everything
+it starts with, in one transaction. The blueprint's full shape is `spaceBlueprintSchema` in
+`packages/shared/src/blueprint.ts`; see [Spaces and blueprints](internals/spaces-and-blueprints.md).
+The smallest one is just a name:
+
+```json
+{ "blueprint": { "space": { "name": "Holiday fund" } } }
+```
+
+A fuller one:
+
+```json
+{
+  "blueprint": {
+    "space": { "name": "Tutoring", "description": "Maths tutoring on weekends" },
+    "categories": { "income": ["Lessons"], "expense": ["Books", "Travel"] },
+    "boards": [
+      {
+        "name": "Overview",
+        "cards": [
+          {
+            "type": "number",
+            "x": 0,
+            "y": 0,
+            "w": 6,
+            "h": 2,
+            "recipe": {
+              "title": "Income this month",
+              "measure": "income",
+              "range": "this_month",
+              "chart": "number"
+            }
+          },
+          {
+            "type": "chart",
+            "x": 0,
+            "y": 2,
+            "w": 12,
+            "h": 4,
+            "recipe": {
+              "title": "Income by month",
+              "measure": "income",
+              "range": "last_6_months",
+              "group_by": "month",
+              "chart": "line"
+            }
+          }
+        ]
+      }
+    ],
+    "goals": [{ "type": "sales_target", "name": "Monthly", "target": "800", "period": "month" }],
+    "suggested_tasks": [{ "title": "Add your first lesson", "due_in_days": 0 }]
+  }
+}
+```
+
+**201**:
+
+```json
+{
+  "space": { "id": "019…", "name": "Tutoring" },
+  "created": {
+    "categories": 3,
+    "boards": 1,
+    "cards": 2,
+    "charts": 2,
+    "folders": 0,
+    "goals": 1,
+    "tasks": 1,
+    "memories": 0,
+    "linksOut": 0,
+    "addedToOverviews": 1
+  }
+}
+```
+
+`addedToOverviews`: your existing Overviews now read the new Space too. A blueprint with
+`"links": "all_my_spaces"` (an Overview) reads all your other Spaces (`linksOut`).
+
+**400** when the blueprint is wrong, with every problem and where it is:
+
+```json
+{
+  "error": "The blueprint has problems.",
+  "problems": ["goals.0.target: The amount must be more than $0"]
+}
+```
+
+**409** when you already have a Space with that name (capitals don't count):
+`{ "error": "You already have a Space called \"Tutoring\"" }`. **401** when you're not signed in.
+
 ## Runs and the live feed
 
 All signed in only, and only ever in your own Spaces: someone else's Space, run, step or card is

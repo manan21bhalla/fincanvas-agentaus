@@ -22,3 +22,15 @@ export {
 } from "./approvals";
 export type { DecideActionOptions, DecideResult } from "./approvals";
 export { entryIdsOf, getRun, getStepDetail, listRuns, MAX_RUN_HISTORY } from "./runs";
+export {
+  addMonths,
+  applyBlueprint,
+  BlueprintError,
+  OVERVIEW_TEMPLATE,
+  SpaceNameTakenError,
+} from "./apply-blueprint";
+export type {
+  AppliedBlueprint,
+  ApplyBlueprintOptions,
+  SpaceSettingsFromBlueprint,
+} from "./apply-blueprint";

@@ -6,7 +6,7 @@ const catering: SpaceBlueprintInput = {
   space: {
     name: "Maya's Kitchen",
     description: "My catering business: corporate lunches, events and a Saturday market stall.",
-    template: "small_business",
+    template: "small-business",
     business_name: "Maya's Kitchen",
     gst_registered: true,
   },

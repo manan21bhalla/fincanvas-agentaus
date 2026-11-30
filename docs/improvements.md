@@ -60,6 +60,12 @@ Anyone can add to it.
       (worker clean-up job) or Phase 11.
 - [ ] **No sanity checks when saving entries:** future dates and very large amounts are accepted
       as they are. · **Soon** · 5.6: ask to confirm, or mark "needs review".
+- [ ] **Charts name their categories.** A chart recipe keeps category names, so renaming a
+      category later would leave the chart filtering on the old name. · **Soon** · 6.2: resolve
+      names to ids when a recipe is saved, or follow renames.
+- [ ] **Two Spaces with the same name at the same moment.** The name check and the insert share a
+      transaction but not a lock, so two requests in the same instant could both pass. Unlikely
+      for one person. · **Later** · A unique index on (owner, lower(name)) for non-deleted Spaces.
 - [ ] **`query_entries` adds up in JavaScript**, loading up to 10,000 rows. Exact, but slow once
       Spaces are big. · **Later** · Move to SQL `SUM` / `GROUP BY` when needed.
 - [ ] **Undo for edits.** `update_entry` runs without approval (decided); an "Undo" on the step,

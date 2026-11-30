@@ -40,6 +40,7 @@ Express 5. The only process that holds secrets.
 | `src/agentaus.ts`         | Builds the API's one Agentaus client from its settings                                                                                                                                        |
 | `src/routes/health.ts`    | `GET /api/health`                                                                                                                                                                             |
 | `src/routes/me.ts`        | `GET /api/me`: the signed-in user and their Spaces. The first route that enforces "only your own Spaces"                                                                                      |
+| `src/routes/spaces.ts`    | `POST /api/spaces`: create a Space from a blueprint (4.2); 400 with every problem, 409 for a taken name                                                                                       |
 | `src/dev/hello.ts`        | `GET /api/dev/hello`: the Phase 0 streaming test, development only                                                                                                                            |
 | `src/routes/runs.ts`      | The run endpoints (Phase 3): start a run and stream its live feed, the history, one run, one step, approval cards                                                                             |
 | `scripts/phase-2-gate.ts` | The Phase 2 gate (step 2.7): signs in as Maya, runs the gate prompts through the run endpoint, checks them against the database                                                               |
@@ -65,18 +66,20 @@ Next.js 16 (App Router). Talks only to the API, over the same address.
 
 No Node-only code. Every shape both sides read lives here as a Zod schema.
 
-| File                                | What it's for                                                                                                         |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `src/money.ts`                      | **All money maths**: cents, GST (one-eleventh, ATO rounding), multiplying by quantities, parsing and formatting AUD   |
-| `src/me.ts`                         | The shape of `GET /api/me`                                                                                            |
-| `src/auth.ts`                       | Password length rules (the API and the sign-up form both use them)                                                    |
-| `src/health.ts`, `src/dev-hello.ts` | Shapes for the health check and the streaming test                                                                    |
-| `src/live-feed.ts`                  | The live feed's events (step 3.1): one Zod schema each, the `LiveFeedEvent` type, and `parseLiveFeedEvent`            |
-| `src/live-feed-state.ts`            | `applyLiveFeedEvent`, `startFeed`, `feedFromRun`: what the feed shows, as pure functions the page draws               |
-| `src/runs.ts`                       | Shapes of the run endpoints: history, run detail, step detail with its entries, approvals                             |
-| `src/sse.ts`                        | Reading and writing server-sent events (streaming)                                                                    |
-| `src/charts/recipe.ts`              | The chart recipe (6.1): what a chart shows, as fixed options; relative ranges only; refuses mixes that can't be drawn |
-| `src/blueprint.ts`                  | The Space blueprint (4.1): everything a new Space starts with, cross-checked; amounts as text become cents            |
+| File                                | What it's for                                                                                                             |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `src/money.ts`                      | **All money maths**: cents, GST (one-eleventh, ATO rounding), multiplying by quantities, parsing and formatting AUD       |
+| `src/me.ts`                         | The shape of `GET /api/me`                                                                                                |
+| `src/auth.ts`                       | Password length rules (the API and the sign-up form both use them)                                                        |
+| `src/health.ts`, `src/dev-hello.ts` | Shapes for the health check and the streaming test                                                                        |
+| `src/live-feed.ts`                  | The live feed's events (step 3.1): one Zod schema each, the `LiveFeedEvent` type, and `parseLiveFeedEvent`                |
+| `src/live-feed-state.ts`            | `applyLiveFeedEvent`, `startFeed`, `feedFromRun`: what the feed shows, as pure functions the page draws                   |
+| `src/runs.ts`                       | Shapes of the run endpoints: history, run detail, step detail with its entries, approvals                                 |
+| `src/apply-blueprint.ts`            | `applyBlueprint` (4.2): checks a blueprint and creates the Space and everything in it in one transaction; links Overviews |
+| `src/sse.ts`                        | Reading and writing server-sent events (streaming)                                                                        |
+| `src/charts/recipe.ts`              | The chart recipe (6.1): what a chart shows, as fixed options; relative ranges only; refuses mixes that can't be drawn     |
+| `src/blueprint.ts`                  | The Space blueprint (4.1): everything a new Space starts with, cross-checked; amounts as text become cents                |
+| `src/spaces.ts`                     | Shapes of the Space endpoints: the create request and response, the list of blueprint problems                            |
 
 ## packages/db: the database
 
@@ -109,7 +112,7 @@ cost tracking.
 ## packages/engine: the agent loop
 
 The loop that turns a prompt into tool calls and an answer. Server only; uses `packages/agent` to
-talk to Agentaus and `packages/db` for data. Built up through Phase 2.
+talk to Agentaus and `packages/db` for data. Built up through Phase 2; Phase 4 adds creating Spaces.
 
 | File                                                                               | What it's for                                                                                                                                                                                                                                                                                                     |
 | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

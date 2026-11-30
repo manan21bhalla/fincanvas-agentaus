@@ -26,7 +26,7 @@ ticks made there stayed on one machine.
 | 1 · Data model                    | **Done**                                            |
 | 2 · Agent loop                    | **Done**                                            |
 | 3 · Live feed                     | **Done**: gate passed 3/3. Try it at `/spaces/<id>` |
-| 4 · Spaces                        | In progress (Taran): 4.1 done, 4.2 next             |
+| 4 · Spaces                        | In progress (Taran): 4.1, 4.2 done; 4.7 next        |
 | 5.1–5.3, 8.1, 10.2, 12.1, 7.1–7.4 | Can start now, no database or loop needed           |
 
 ---
@@ -108,7 +108,7 @@ Goal: create a Space three ways, link Spaces, and build an Overview.
 waits for charts to be drawn (6.7).
 
 - [x] **4.1** Blueprint schema (Zod, in `shared`), with the chart recipe schema (6.1)
-- [ ] **4.2** `applyBlueprint`: validate and create everything in one transaction
+- [x] **4.2** `applyBlueprint`: validate and create everything in one transaction; `POST /api/spaces`
 - [ ] **4.3** 10 templates: Job or Gig, Personal Budget, Savings Goal, Freelancer, Small Business,
       Rental Property, Event Budget, Shared House, Tax Time, Overview
 - [ ] **4.4** Template picker screen
