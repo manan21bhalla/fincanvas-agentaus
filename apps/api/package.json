@@ -20,8 +20,11 @@
     "@fincanvas/db": "workspace:*",
     "@fincanvas/engine": "workspace:*",
     "@fincanvas/shared": "workspace:*",
+    "@tesseract.js-data/eng": "catalog:",
     "better-auth": "catalog:",
     "express": "catalog:",
+    "sharp": "catalog:",
+    "tesseract.js": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

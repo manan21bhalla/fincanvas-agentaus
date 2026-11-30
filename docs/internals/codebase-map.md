@@ -68,6 +68,7 @@ No Node-only code. Every shape both sides read lives here as a Zod schema.
 | File                                | What it's for                                                                                                       |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `src/money.ts`                      | **All money maths**: cents, GST (one-eleventh, ATO rounding), multiplying by quantities, parsing and formatting AUD |
+| `src/abn.ts`                        | `normaliseAbn` and `isValidAbn`: the ATO's ABN check (receipts now, invoices in Phase 7)                            |
 | `src/me.ts`                         | The shape of `GET /api/me`                                                                                          |
 | `src/auth.ts`                       | Password length rules (the API and the sign-up form both use them)                                                  |
 | `src/health.ts`, `src/dev-hello.ts` | Shapes for the health check and the streaming test                                                                  |
@@ -93,16 +94,22 @@ No Node-only code. Every shape both sides read lives here as a Zod schema.
 ## packages/agent: the Agentaus client (owner: Manan)
 
 Every call to Agentaus goes through here, with retries, a timeout, the out-of-credits alert and
-cost tracking.
+cost tracking. It also holds the receipt reader, with the OCR that reads photos (Phase 5). It
+may use `@fincanvas/shared`, zod, and the OCR packages (tesseract.js and sharp), and never the
+database.
 
-| File                             | What it's for                                           |
-| -------------------------------- | ------------------------------------------------------- |
-| `src/client.ts`                  | `createAgentausClient`: `chat`, `chatStream`, `extract` |
-| `src/stream.ts`                  | Turns Agentaus's stream into text pieces and tool calls |
-| `src/extract.ts`                 | Structured answers checked against a Zod schema         |
-| `src/errors.ts`                  | `AgentausError`, with a code for each kind of failure   |
-| `src/cost.ts`                    | `costMicroAud`: what a call cost, in micro-dollars      |
-| `src/types.ts`, `src/schemas.ts` | Message, tool and response types                        |
+| File                             | What it's for                                                                                                              |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `src/client.ts`                  | `createAgentausClient`: `chat`, `chatStream`, `extract`                                                                    |
+| `src/stream.ts`                  | Turns Agentaus's stream into text pieces and tool calls                                                                    |
+| `src/extract.ts`                 | Structured answers checked against a Zod schema                                                                            |
+| `src/errors.ts`                  | `AgentausError`, with a code for each kind of failure                                                                      |
+| `src/cost.ts`                    | `costMicroAud`: what a call cost, in micro-dollars                                                                         |
+| `src/receipts.ts`                | `readReceipt` (step 5.1): a receipt's text or photo to checked fields, or "needs review"; `checkReceipt`, `receiptDate`    |
+| `src/ocr.ts`                     | `ocrReceiptImage`: a photo's text, read on our server with Tesseract after sharp cleans it up (Agentaus can't take images) |
+| `tests/fixtures/`                | A made-up receipt image for the OCR tests                                                                                  |
+| `scripts/try-receipt.ts`         | Reads sample receipts (or your file) with real Agentaus, PASS/FAIL                                                         |
+| `src/types.ts`, `src/schemas.ts` | Message, tool and response types                                                                                           |
 
 ## packages/engine: the agent loop
 

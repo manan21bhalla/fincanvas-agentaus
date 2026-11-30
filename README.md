@@ -55,7 +55,7 @@ Later: payments, bank feeds, cash-flow forecasting, BAS summaries, voice prompts
 
 ## Documentation
 
-How everything works, kept up to date as we build: **[docs/](docs/README.md)**: [getting started](docs/getting-started.md), [API reference](docs/api.md), [login](docs/auth.md), [database](docs/database.md) and [testing](docs/testing.md).
+How everything works, kept up to date as we build: **[docs/](docs/README.md)**: [getting started](docs/getting-started.md), [API reference](docs/api.md), [login](docs/auth.md), [database](docs/database.md), [testing](docs/testing.md) and [shortcomings](docs/shortcomings.md) (what doesn't work as planned, and our workarounds).
 
 ## Getting started
 
@@ -125,6 +125,24 @@ streams, the tokens and the cost (about 0.3 to 0.8 cents a question), and saves 
 one. Risky actions such as deleting never happen until the user approves the card. See [the agent loop](docs/internals/agent-loop.md) for how it
 works and what each tool does.
 
+### Trying the receipt reader
+
+Phase 5 has started: `readReceipt` turns a receipt's text or photo into checked fields (shop,
+ABN, date, total, GST, items, a suggested category), or "needs review" with the reasons. There's
+no upload screen yet (step 5.5), so try it from the terminal, with your key in `apps/api/.env`:
+
+```bash
+pnpm --filter @fincanvas/agent try-receipt                    # 5 sample receipts with known answers, PASS/FAIL
+pnpm --filter @fincanvas/agent try-receipt -- --photos        # the same 5, as imperfect photos
+pnpm --filter @fincanvas/agent try-receipt -- my-receipt.txt  # your own receipt, typed out
+pnpm --filter @fincanvas/agent try-receipt -- my-receipt.jpg  # your own photo (JPEG, PNG or WebP)
+```
+
+About 1 cent a receipt. Agentaus can't take images, so a photo's text is read on your own
+machine with Tesseract (free OCR, nothing to set up: `pnpm install` brings it), and only the
+text goes to Agentaus. See [receipts](docs/internals/receipts.md) for how it works and what it
+checks, and [shortcomings](docs/shortcomings.md) for why.
+
 ### Repo layout
 
 ```
@@ -132,7 +150,7 @@ apps/
   web/        Next.js app: the canvas and pages. Calls only the API.
   api/        Express API: the agent loop, tools and all Agentaus calls.
 packages/
-  agent/      The Agentaus client (chat, chatStream, extract). Server only.
+  agent/      The Agentaus client (chat, chatStream, extract) and the receipt reader. Server only.
   config/     Shared TypeScript and ESLint settings
   db/         Prisma schema, migrations and the database client. Server only.
   engine/     The agent loop: system prompt, Space context, tools. Server only.

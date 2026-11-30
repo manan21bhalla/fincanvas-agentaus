@@ -170,10 +170,16 @@ describe("every call returns token counts and cost", () => {
 });
 
 describe("the package never writes to the database", () => {
-  it("depends only on @fincanvas/shared and zod (no database client)", () => {
+  it("depends only on @fincanvas/shared, zod and the OCR packages (no database client)", () => {
     const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
       dependencies: Record<string, string>;
     };
-    expect(Object.keys(pkg.dependencies).sort()).toEqual(["@fincanvas/shared", "zod"]);
+    expect(Object.keys(pkg.dependencies).sort()).toEqual([
+      "@fincanvas/shared",
+      "@tesseract.js-data/eng",
+      "sharp",
+      "tesseract.js",
+      "zod",
+    ]);
   });
 });

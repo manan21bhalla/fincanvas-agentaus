@@ -153,6 +153,33 @@ copy (17 KB), with raw requests and `reasoning_effort: "low"`. About 13 calls, r
 5. Whatever route we use, check the extracted values against the image source (the guide's "needs review" checks). A clean JSON
    result doesn't mean the model saw the receipt.
 
+### Retested 30 November 2026
+
+Before building the receipt reader (Phase 5, step 5.1). About 5 calls, roughly AUD 8 cents.
+
+| What we sent                                                                         | Result                                                                                   |
+| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| Base64 image as a `image_url` message part, image tool on (the receipt reader's way) | Tool didn't run (4,583 tokens in): "the receipt image didn't come through"               |
+| A **public** image URL (a Wikimedia sample receipt) as a `image_url` part            | Tool ran (9,276 in): "no image was actually attached"                                    |
+| The same URL in the tool entry, `images: [{ url }]`                                  | Tool ran (9,286 in): "no image came through"                                             |
+| The URL in the message text                                                          | "My image analysis tool only works with images uploaded directly into this conversation" |
+
+- So it isn't base64: the tool doesn't get public URLs either.
+- Still no docs: `/docs` is a landing page, `/llms.txt` returns the same HTML, and the other doc
+  paths are 404. `/api/v1/files`, `/uploads`, `/images`, `/attachments` and `/upload` are 404
+  (only `/api/v1/datasets`, Doc Hub, exists).
+- Trellis Data couldn't tell us more. So photos are read with OCR (Tesseract) on our own server
+  and only the text goes to Agentaus: see [shortcomings](shortcomings.md#1-agentaus-cant-take-images)
+  and [receipts](internals/receipts.md#photos-ocr-on-our-server).
+
+### `extract()` on receipt text (step 5.1)
+
+Measured on 30 November 2026 with `try-receipt`'s 5 samples: **5 of 5 right** once our code
+reads day-first dates. 3 to 6 seconds, about 4,700 tokens in and 140 to 330 out, about 1 cent
+each. One run copied a date as printed ("03/11/2026" for "03/11/26") instead of YYYY-MM-DD,
+so `receiptDate` now converts the usual Australian forms. One run merged a fuel line and
+dropped its discount line from `items`: items are for the card only, and the total was right.
+
 ## Not measured yet
 
 - `reasoning_effort: "high"` (the guide's setting for the main agent): its speed and output tokens.

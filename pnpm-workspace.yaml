@@ -12,6 +12,10 @@ allowBuilds:
   "@prisma/engines": true
   # Its install script only checks the Node version, which "engines" in package.json already does.
   prisma: false
+  # Its install script only asks for donations (opencollective).
+  tesseract.js: false
+  # Ships prebuilt binaries as optional packages; its install script only checks for them.
+  sharp: false
 
 # One version of each shared tool for the whole repo.
 # A package asks for it with "catalog:" instead of a version number,
@@ -51,6 +55,12 @@ catalog:
   # Login (apps/api): sessions in our own Postgres. Keep the two on the same version.
   better-auth: 1.7.29
   "@better-auth/prisma-adapter": 1.7.29
+
+  # Reading receipt photos (packages/agent): OCR on our own server, since Agentaus can't take
+  # images (docs/shortcomings.md). The English data is a package, so nothing downloads at runtime.
+  tesseract.js: ^7.0.0
+  "@tesseract.js-data/eng": ^1.0.0
+  sharp: ^0.35.0
 
   # Web app
   next: 16.4.6
