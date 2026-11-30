@@ -42,3 +42,5 @@ export {
   spaceDraftSchema,
 } from "./draft-blueprint";
 export type { DraftResult, SpaceDraft } from "./draft-blueprint";
+export { LinkNotAllowedError, listSpaceLinks, setSpaceLinks } from "./space-links";
+export type { LinkChoice } from "./space-links";

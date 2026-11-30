@@ -4,6 +4,7 @@ import {
   createSpaceResponseSchema,
   draftSpaceResponseSchema,
   meResponseSchema,
+  spaceLinksResponseSchema,
   templatesResponseSchema,
 } from "@fincanvas/shared";
 import { memoryAdapter } from "better-auth/adapters/memory";
@@ -266,5 +267,84 @@ describe.skipIf(!url)("POST /api/spaces/draft (4.5)", () => {
       body: { sentence: "Hi" },
     });
     expect(res.status).toBe(503);
+  });
+});
+
+describe.skipIf(!url)("GET and PUT /api/spaces/:spaceId/links (4.7b)", () => {
+  const db = createTestDb();
+  const auth = createDbAuth(testAuthSettings, db);
+  const run = randomUUID();
+  const emails = [`links-a-${run}@example.invalid`, `links-b-${run}@example.invalid`];
+
+  afterAll(async () => {
+    await db.space.deleteMany({ where: { owner: { email: { in: emails } } } });
+    await db.user.deleteMany({ where: { email: { in: emails } } });
+    await db.$disconnect();
+  });
+
+  it("lets the owner see and choose what a Space reads, and no one else", async () => {
+    const base = await startApi({ auth, db });
+    const people = [browser(base), browser(base)];
+    for (const [i, person] of people.entries()) {
+      await person.request("/api/auth/sign-up/email", {
+        method: "POST",
+        body: { name: `P${i}`, email: emails[i], password: "a long test password" },
+      });
+    }
+    const [owner, other] = people as [ReturnType<typeof browser>, ReturnType<typeof browser>];
+    const create = async (name: string) =>
+      createSpaceResponseSchema.parse(
+        (
+          await owner.request("/api/spaces", {
+            method: "POST",
+            body: { blueprint: { space: { name } } },
+          })
+        ).body,
+      ).space.id;
+    const work = await create("Work");
+    const home = await create("Home");
+
+    const listed = await owner.request(`/api/spaces/${home}/links`);
+    expect(listed.status).toBe(200);
+    expect(spaceLinksResponseSchema.parse(listed.body).choices).toEqual([
+      { id: work, name: "Work", linked: false },
+    ]);
+
+    const saved = await owner.request(`/api/spaces/${home}/links`, {
+      method: "PUT",
+      body: { readsSpaceIds: [work] },
+    });
+    expect(saved.status).toBe(200);
+    expect(spaceLinksResponseSchema.parse(saved.body).choices[0]?.linked).toBe(true);
+    // /api/me shows it too.
+    const me = meResponseSchema.parse((await owner.request("/api/me")).body);
+    expect(me.spaces.find((s) => s.id === home)?.readsSpaceIds).toEqual([work]);
+
+    // Linking to someone else's Space is refused.
+    const theirs = createSpaceResponseSchema.parse(
+      (
+        await other.request("/api/spaces", {
+          method: "POST",
+          body: { blueprint: { space: { name: "Theirs" } } },
+        })
+      ).body,
+    ).space.id;
+    const bad = await owner.request(`/api/spaces/${home}/links`, {
+      method: "PUT",
+      body: { readsSpaceIds: [theirs] },
+    });
+    expect(bad.status).toBe(400);
+    expect(bad.body).toEqual({ error: "You can only link to your own other Spaces." });
+
+    // Someone else can't see or change the owner's Space.
+    expect((await other.request(`/api/spaces/${home}/links`)).status).toBe(404);
+    expect(
+      (
+        await other.request(`/api/spaces/${home}/links`, {
+          method: "PUT",
+          body: { readsSpaceIds: [] },
+        })
+      ).status,
+    ).toBe(404);
   });
 });

@@ -266,6 +266,29 @@ A fuller one:
 **409** when you already have a Space with that name (capitals don't count):
 `{ "error": "You already have a Space called \"Tutoring\"" }`. **401** when you're not signed in.
 
+### `GET /api/spaces/:spaceId/links`
+
+**Needs login.** Which of your other Spaces this one reads (step 4.7b): every other Space you
+have (never deleted ones), ticked when linked. **404** for a Space that isn't yours.
+
+```json
+{
+  "space": { "id": "019…", "name": "Overview" },
+  "choices": [
+    { "id": "019…", "name": "Maya's Kitchen", "linked": true },
+    { "id": "019…", "name": "Personal", "linked": false }
+  ]
+}
+```
+
+### `PUT /api/spaces/:spaceId/links`
+
+**Needs login.** Sets exactly which Spaces this one reads, replacing what was there:
+`{ "readsSpaceIds": ["019…"] }` (an empty list unlinks everything). Answers like the `GET`.
+**400** if any id isn't another of your own, non-deleted Spaces (nothing changes); **404** for a
+Space that isn't yours. The Space's charts that read linked Spaces follow, and the change is in
+the audit log.
+
 ## Runs and the live feed
 
 All signed in only, and only ever in your own Spaces: someone else's Space, run, step or card is

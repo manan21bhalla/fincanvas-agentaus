@@ -4,19 +4,26 @@ import {
   applyBlueprint,
   BlueprintError,
   draftBlueprint,
+  LinkNotAllowedError,
+  listSpaceLinks,
+  setSpaceLinks,
   SpaceNameTakenError,
+  SpaceNotFoundError,
 } from "@fincanvas/engine";
 import {
   createSpaceRequestSchema,
   draftSpaceRequestSchema,
   findTemplate,
   TEMPLATES,
+  updateSpaceLinksRequestSchema,
   type BlueprintProblems,
   type CreateSpaceResponse,
   type DraftSpaceResponse,
+  type SpaceLinksResponse,
   type TemplatesResponse,
 } from "@fincanvas/shared";
 import { Router } from "express";
+import { z } from "zod";
 import type { Auth } from "../auth";
 import { requireUser, signedInUser } from "../require-user";
 
@@ -131,6 +138,65 @@ export function spacesRouter(
       }
       if (err instanceof SpaceNameTakenError) {
         res.status(409).json({ error: err.message });
+        return;
+      }
+      throw err;
+    }
+  });
+
+  /**
+   * GET /api/spaces/:spaceId/links: which of the user's other Spaces this one reads (4.7b).
+   * PUT the same with { readsSpaceIds } to set them. 404 for a Space that isn't the user's;
+   * 400 if any id isn't another of the user's own Spaces (nothing changes).
+   */
+  router.get("/spaces/:spaceId/links", requireUser(auth), async (req, res) => {
+    const spaceId = z.uuid().safeParse(req.params.spaceId);
+    if (!spaceId.success) {
+      res.status(404).json({ error: "That Space can't be found." });
+      return;
+    }
+    if (!db) throw new Error("GET /api/spaces/:spaceId/links needs the database");
+    try {
+      const body: SpaceLinksResponse = await listSpaceLinks(db, {
+        userId: signedInUser(res).id,
+        spaceId: spaceId.data,
+      });
+      res.json(body);
+    } catch (err) {
+      if (err instanceof SpaceNotFoundError) {
+        res.status(404).json({ error: "That Space can't be found." });
+        return;
+      }
+      throw err;
+    }
+  });
+
+  router.put("/spaces/:spaceId/links", requireUser(auth), async (req, res) => {
+    const spaceId = z.uuid().safeParse(req.params.spaceId);
+    if (!spaceId.success) {
+      res.status(404).json({ error: "That Space can't be found." });
+      return;
+    }
+    const body = updateSpaceLinksRequestSchema.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json({ error: 'Send { "readsSpaceIds": ["…"] }' });
+      return;
+    }
+    if (!db) throw new Error("PUT /api/spaces/:spaceId/links needs the database");
+    try {
+      const result: SpaceLinksResponse = await setSpaceLinks(db, {
+        userId: signedInUser(res).id,
+        spaceId: spaceId.data,
+        readsSpaceIds: body.data.readsSpaceIds,
+      });
+      res.json(result);
+    } catch (err) {
+      if (err instanceof SpaceNotFoundError) {
+        res.status(404).json({ error: "That Space can't be found." });
+        return;
+      }
+      if (err instanceof LinkNotAllowedError) {
+        res.status(400).json({ error: "You can only link to your own other Spaces." });
         return;
       }
       throw err;

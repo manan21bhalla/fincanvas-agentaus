@@ -81,3 +81,17 @@ export const draftSpaceResponseSchema = z.object({
   costMicroAud: z.int(),
 });
 export type DraftSpaceResponse = z.infer<typeof draftSpaceResponseSchema>;
+
+/** GET and PUT /api/spaces/:spaceId/links (4.7b): which of the user's Spaces this one reads. */
+export const spaceLinksResponseSchema = z.object({
+  space: z.object({ id: z.uuid(), name: z.string() }),
+  /** Every other Space the user has, ticked when this Space reads it. */
+  choices: z.array(z.object({ id: z.uuid(), name: z.string(), linked: z.boolean() })),
+});
+export type SpaceLinksResponse = z.infer<typeof spaceLinksResponseSchema>;
+
+/** PUT /api/spaces/:spaceId/links: the full set of Spaces to read (replaces what was there). */
+export const updateSpaceLinksRequestSchema = z.strictObject({
+  readsSpaceIds: z.array(z.uuid()).max(50),
+});
+export type UpdateSpaceLinksRequest = z.infer<typeof updateSpaceLinksRequestSchema>;

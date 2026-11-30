@@ -62,6 +62,7 @@ Next.js 16 (App Router). Talks only to the API, over the same address.
 | `app/dev/hello/`                    | The hidden streaming test page                                                                                                    |
 | `app/spaces/[spaceId]/`             | A Space's page: prompt bar, live feed, step side panel, Try again, history (Phase 3)                                              |
 | `app/spaces/new/`                   | New Space (4.4): pick a template or start blank, then customise it (untick, add your own categories, goal amount, GST) and create |
+| `app/spaces/[spaceId]/settings/`    | A Space's settings (4.7b): tick which of your other Spaces it can read                                                            |
 
 ## packages/shared: used by the browser and the server
 
@@ -78,6 +79,7 @@ No Node-only code. Every shape both sides read lives here as a Zod schema.
 | `src/runs.ts`                       | Shapes of the run endpoints: history, run detail, step detail with its entries, approvals                                                                                      |
 | `src/apply-blueprint.ts`            | `applyBlueprint` (4.2): checks a blueprint and creates the Space and everything in it in one transaction; links Overviews                                                      |
 | `src/draft-blueprint.ts`            | `draftBlueprint` (4.5): a sentence becomes a proposed blueprint: the AI picks a template, name, categories and GST; our code builds the rest; one retry, then a blank fallback |
+| `src/space-links.ts`                | `listSpaceLinks`, `setSpaceLinks` (4.7b): which Spaces a Space reads; only the user's own, in one transaction with charts and audit                                            |
 | `src/sse.ts`                        | Reading and writing server-sent events (streaming)                                                                                                                             |
 | `src/charts/recipe.ts`              | The chart recipe (6.1): what a chart shows, as fixed options; relative ranges only; refuses mixes that can't be drawn                                                          |
 | `src/blueprint.ts`                  | The Space blueprint (4.1): everything a new Space starts with, cross-checked; amounts as text become cents                                                                     |

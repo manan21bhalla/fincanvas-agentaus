@@ -5,19 +5,19 @@ and suggestions. Phase 4.
 
 **Status**
 
-| Step | Part                                                                      | Status                               |
-| ---- | ------------------------------------------------------------------------- | ------------------------------------ |
-| 4.1  | The blueprint schema (with the chart recipe schema, 6.1)                  | Done                                 |
-| 4.2  | `applyBlueprint` and `POST /api/spaces`                                   | Done                                 |
-| 4.3  | 10 templates, each a blueprint; `GET /api/templates`                      | Done                                 |
-| 4.3b | Change categories by chat: `rename_category`, `remove_category`           | Done                                 |
-| 4.4  | Template picker with a customise step: `/spaces/new`                      | Done                                 |
-| 4.5  | From a sentence: "Describe it" on the picker, `POST /api/spaces/draft`    | Done                                 |
-| 4.6  | From blank: "Start blank" on the picker (`blankBlueprint`)                | Done                                 |
-| 4.7  | Linked Spaces: `query_entries` reads linked Spaces, checked on every read | Read side done; settings screen next |
-| 4.8  | Overview Space                                                            | Next                                 |
-| 4.9  | Money-only guard                                                          | Planned                              |
-| 4.10 | Gate (needs charts drawn, 6.7)                                            | Waits                                |
+| Step | Part                                                                    | Status  |
+| ---- | ----------------------------------------------------------------------- | ------- |
+| 4.1  | The blueprint schema (with the chart recipe schema, 6.1)                | Done    |
+| 4.2  | `applyBlueprint` and `POST /api/spaces`                                 | Done    |
+| 4.3  | 10 templates, each a blueprint; `GET /api/templates`                    | Done    |
+| 4.3b | Change categories by chat: `rename_category`, `remove_category`         | Done    |
+| 4.4  | Template picker with a customise step: `/spaces/new`                    | Done    |
+| 4.5  | From a sentence: "Describe it" on the picker, `POST /api/spaces/draft`  | Done    |
+| 4.6  | From blank: "Start blank" on the picker (`blankBlueprint`)              | Done    |
+| 4.7  | Linked Spaces: `query_entries` reads them; a settings page chooses them | Done    |
+| 4.8  | Overview Space                                                          | Next    |
+| 4.9  | Money-only guard                                                        | Planned |
+| 4.10 | Gate (needs charts drawn, 6.7)                                          | Waits   |
 
 ## The idea
 
@@ -164,8 +164,15 @@ Tests: `packages/engine/tests/tools/linked-spaces.test.ts` (default and named re
 totals, categories and contacts across Spaces, transfers, deleted and other users' Spaces, a
 removed link, tapping the step).
 
-**Still to do in 4.7:** a setting where the user ticks which Spaces a Space may read (today links
-come from blueprints: an Overview links to everything, and new Spaces join Overviews).
+**Choosing them (4.7b):** each Space has a **Settings** page (`/spaces/<id>/settings`, linked under
+its name) with a ticklist of the user's other Spaces. Saving sends the whole set to
+`PUT /api/spaces/:spaceId/links` (`setSpaceLinks` in `packages/engine/src/space-links.ts`), which
+in one transaction checks every id is another of the user's own, non-deleted Spaces (any other id
+refuses the lot, nothing changes), replaces the links, brings the Space's linked charts
+(`chart_recipe_spaces`) into step, and writes an audit row with the before and after. Any Space can
+read others, not just an Overview; reads are one level (an Overview doesn't read what its Spaces
+read). Links still also come from blueprints: an Overview links to everything when made, and new
+Spaces join existing Overviews (decision 54), and the user can untick them here.
 
 ## Templates (4.3)
 
