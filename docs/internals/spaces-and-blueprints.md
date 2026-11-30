@@ -5,19 +5,19 @@ and suggestions. Phase 4.
 
 **Status**
 
-| Step | Part                                                                                   | Status                               |
-| ---- | -------------------------------------------------------------------------------------- | ------------------------------------ |
-| 4.1  | The blueprint schema (with the chart recipe schema, 6.1)                               | Done                                 |
-| 4.2  | `applyBlueprint` and `POST /api/spaces`                                                | Done                                 |
-| 4.3  | 10 templates, each a blueprint; `GET /api/templates`                                   | Done                                 |
-| 4.3b | Change categories by chat: `rename_category`, `remove_category`                        | Done                                 |
-| 4.4  | Template picker screen, with a customise step (untick, add your own, goal amount, GST) | Next                                 |
-| 4.5  | From a sentence: the AI writes a blueprint with `extract`, user previews               | Planned                              |
-| 4.6  | From blank: `blankBlueprint(name)`                                                     | Schema done                          |
-| 4.7  | Linked Spaces: `query_entries` reads linked Spaces, checked on every read              | Read side done; settings screen next |
-| 4.8  | Overview Space                                                                         | Planned                              |
-| 4.9  | Money-only guard                                                                       | Planned                              |
-| 4.10 | Gate (needs charts drawn, 6.7)                                                         | Waits                                |
+| Step | Part                                                                      | Status                               |
+| ---- | ------------------------------------------------------------------------- | ------------------------------------ |
+| 4.1  | The blueprint schema (with the chart recipe schema, 6.1)                  | Done                                 |
+| 4.2  | `applyBlueprint` and `POST /api/spaces`                                   | Done                                 |
+| 4.3  | 10 templates, each a blueprint; `GET /api/templates`                      | Done                                 |
+| 4.3b | Change categories by chat: `rename_category`, `remove_category`           | Done                                 |
+| 4.4  | Template picker with a customise step: `/spaces/new`                      | Done                                 |
+| 4.5  | From a sentence: the AI writes a blueprint with `extract`, user previews  | Next                                 |
+| 4.6  | From blank: "Start blank" on the picker (`blankBlueprint`)                | Done                                 |
+| 4.7  | Linked Spaces: `query_entries` reads linked Spaces, checked on every read | Read side done; settings screen next |
+| 4.8  | Overview Space                                                            | Planned                              |
+| 4.9  | Money-only guard                                                          | Planned                              |
+| 4.10 | Gate (needs charts drawn, 6.7)                                            | Waits                                |
 
 ## The idea
 
@@ -205,3 +205,29 @@ the whole event isn't a goal type (goals are per period), so it suggests a task 
 Tests: `packages/shared/tests/templates.test.ts` (every template, every combination of answers,
 passes the checks and stays lean) and `packages/engine/tests/apply-blueprint.test.ts` (every
 template creates a real Space).
+
+## The picker (4.4) and blank (4.6)
+
+`/spaces/new` (`apps/web/app/spaces/new/`), linked from the home page as **+ New Space**.
+
+1. **Pick**: the 10 templates (straight from `@fincanvas/shared`, no request) and **Start blank**.
+2. **Customise**: the name; the goal amount when the template has a goal (empty: no goal, a task
+   to set one); "Registered for GST" for Freelancer and Small Business; the deadline for a savings
+   goal; then a checklist of everything the template would create, grouped (income and spending
+   categories, cards, goals, folders, things to do, suggested automations), all ticked, with boxes
+   to add your own income and spending categories.
+3. **Create** sends the finished blueprint to `POST /api/spaces` and opens the new Space. Problems
+   come back as a list (400), a taken name as a message (409).
+
+**Every rule is in `packages/shared/src/customise.ts`**, as pure functions the page only shows:
+
+- `blueprintChecklist(bp)`: everything a blueprint would create, as checklist items. Ids come from
+  names, not positions, so an unticked item stays unticked when the template is rebuilt (typing a
+  goal amount adds a goal card).
+- `customiseBlueprint(bp, { removed, addIncome, addExpense })`: the blueprint with the choices
+  applied. Unticking a category tidies up what used it: a chart drops that filter (or is left out
+  if it has none left), a goal likewise, and a goal card goes with its goal. Each automatic change
+  comes back as a note the page shows.
+
+A test unticks every item of every template, one at a time and all together, and checks the result
+always passes the blueprint checks, so the picker can never send something the server refuses.

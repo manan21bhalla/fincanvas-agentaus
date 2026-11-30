@@ -7,6 +7,9 @@ const nextConfig: NextConfig = {
   typedRoutes: true,
   // Don't advertise the framework in response headers.
   poweredByHeader: false,
+  // Next.js 16 writes an AGENTS.md (notes for AI coding tools) into this folder on every
+  // `next dev`; we don't keep one, so don't create it.
+  agentRules: false,
 };
 
 export default nextConfig;

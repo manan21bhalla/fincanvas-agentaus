@@ -51,36 +51,38 @@ Express 5. The only process that holds secrets.
 
 Next.js 16 (App Router). Talks only to the API, over the same address.
 
-| File                                | What it's for                                                                        |
-| ----------------------------------- | ------------------------------------------------------------------------------------ |
-| `app/layout.tsx`, `app/globals.css` | The page shell and placeholder styles (the real design comes in Phase 6)             |
-| `app/page.tsx`                      | Home: API status and the account panel                                               |
-| `app/api-status.tsx`                | "API: connected", from `GET /api/health`                                             |
-| `app/account-panel.tsx`             | Who's signed in and their Spaces, from `GET /api/me`; Sign out                       |
-| `app/sign-in/`, `app/sign-up/`      | The login pages. `page.tsx` is the page, `*-form.tsx` the interactive form           |
-| `lib/auth-client.ts`                | Better Auth's browser client, and `friendlyAuthError` (error codes in plain English) |
-| `app/dev/hello/`                    | The hidden streaming test page                                                       |
-| `app/spaces/[spaceId]/`             | A Space's page: prompt bar, live feed, step side panel, Try again, history (Phase 3) |
+| File                                | What it's for                                                                                                                     |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `app/layout.tsx`, `app/globals.css` | The page shell and placeholder styles (the real design comes in Phase 6)                                                          |
+| `app/page.tsx`                      | Home: API status and the account panel                                                                                            |
+| `app/api-status.tsx`                | "API: connected", from `GET /api/health`                                                                                          |
+| `app/account-panel.tsx`             | Who's signed in and their Spaces, from `GET /api/me`; Sign out; + New Space                                                       |
+| `app/sign-in/`, `app/sign-up/`      | The login pages. `page.tsx` is the page, `*-form.tsx` the interactive form                                                        |
+| `lib/auth-client.ts`                | Better Auth's browser client, and `friendlyAuthError` (error codes in plain English)                                              |
+| `app/dev/hello/`                    | The hidden streaming test page                                                                                                    |
+| `app/spaces/[spaceId]/`             | A Space's page: prompt bar, live feed, step side panel, Try again, history (Phase 3)                                              |
+| `app/spaces/new/`                   | New Space (4.4): pick a template or start blank, then customise it (untick, add your own categories, goal amount, GST) and create |
 
 ## packages/shared: used by the browser and the server
 
 No Node-only code. Every shape both sides read lives here as a Zod schema.
 
-| File                                | What it's for                                                                                                             |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `src/money.ts`                      | **All money maths**: cents, GST (one-eleventh, ATO rounding), multiplying by quantities, parsing and formatting AUD       |
-| `src/me.ts`                         | The shape of `GET /api/me`                                                                                                |
-| `src/auth.ts`                       | Password length rules (the API and the sign-up form both use them)                                                        |
-| `src/health.ts`, `src/dev-hello.ts` | Shapes for the health check and the streaming test                                                                        |
-| `src/live-feed.ts`                  | The live feed's events (step 3.1): one Zod schema each, the `LiveFeedEvent` type, and `parseLiveFeedEvent`                |
-| `src/live-feed-state.ts`            | `applyLiveFeedEvent`, `startFeed`, `feedFromRun`: what the feed shows, as pure functions the page draws                   |
-| `src/runs.ts`                       | Shapes of the run endpoints: history, run detail, step detail with its entries, approvals                                 |
-| `src/apply-blueprint.ts`            | `applyBlueprint` (4.2): checks a blueprint and creates the Space and everything in it in one transaction; links Overviews |
-| `src/sse.ts`                        | Reading and writing server-sent events (streaming)                                                                        |
-| `src/charts/recipe.ts`              | The chart recipe (6.1): what a chart shows, as fixed options; relative ranges only; refuses mixes that can't be drawn     |
-| `src/blueprint.ts`                  | The Space blueprint (4.1): everything a new Space starts with, cross-checked; amounts as text become cents                |
-| `src/spaces.ts`                     | Shapes of the Space endpoints: the create request and response, the list of blueprint problems                            |
-| `src/templates.ts`                  | The 10 Space templates (4.3): lean blueprints built from the picker's answers; `findTemplate`                             |
+| File                                | What it's for                                                                                                                                       |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/money.ts`                      | **All money maths**: cents, GST (one-eleventh, ATO rounding), multiplying by quantities, parsing and formatting AUD                                 |
+| `src/me.ts`                         | The shape of `GET /api/me`                                                                                                                          |
+| `src/auth.ts`                       | Password length rules (the API and the sign-up form both use them)                                                                                  |
+| `src/health.ts`, `src/dev-hello.ts` | Shapes for the health check and the streaming test                                                                                                  |
+| `src/live-feed.ts`                  | The live feed's events (step 3.1): one Zod schema each, the `LiveFeedEvent` type, and `parseLiveFeedEvent`                                          |
+| `src/live-feed-state.ts`            | `applyLiveFeedEvent`, `startFeed`, `feedFromRun`: what the feed shows, as pure functions the page draws                                             |
+| `src/runs.ts`                       | Shapes of the run endpoints: history, run detail, step detail with its entries, approvals                                                           |
+| `src/apply-blueprint.ts`            | `applyBlueprint` (4.2): checks a blueprint and creates the Space and everything in it in one transaction; links Overviews                           |
+| `src/sse.ts`                        | Reading and writing server-sent events (streaming)                                                                                                  |
+| `src/charts/recipe.ts`              | The chart recipe (6.1): what a chart shows, as fixed options; relative ranges only; refuses mixes that can't be drawn                               |
+| `src/blueprint.ts`                  | The Space blueprint (4.1): everything a new Space starts with, cross-checked; amounts as text become cents                                          |
+| `src/spaces.ts`                     | Shapes of the Space endpoints: the create request and response, the list of blueprint problems                                                      |
+| `src/templates.ts`                  | The 10 Space templates (4.3): lean blueprints built from the picker's answers; `findTemplate`                                                       |
+| `src/customise.ts`                  | `blueprintChecklist` and `customiseBlueprint` (4.4): what a template would create as a checklist, and the blueprint with the user's choices applied |
 
 ## packages/db: the database
 

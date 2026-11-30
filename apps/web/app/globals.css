@@ -327,3 +327,62 @@ button.step-button:hover {
   border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
   border-radius: 0.25rem;
 }
+
+/* New Space: template picker and customise step (step 4.4) */
+.template-grid {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 0.75rem;
+}
+
+.template-card {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  gap: 0.25rem;
+  text-align: left;
+  background: none;
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-radius: 0.5rem;
+  padding: 0.75rem 1rem;
+}
+
+.template-card:hover,
+.template-card:focus-visible {
+  border-color: currentColor;
+}
+
+.customise {
+  max-width: 32rem;
+}
+
+.checklist {
+  display: grid;
+  gap: 0.25rem;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: 0.5rem;
+  padding: 0.75rem 1rem;
+}
+
+.checklist legend {
+  font-weight: 600;
+  padding: 0 0.25rem;
+}
+
+.form label.checkbox,
+.checklist label.checkbox {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-weight: 400;
+}
+
+.own-category {
+  font-size: 0.9rem;
+}
+
+.notes {
+  font-size: 0.875rem;
+}

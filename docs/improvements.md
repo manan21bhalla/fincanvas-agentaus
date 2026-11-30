@@ -81,6 +81,10 @@ Anyone can add to it.
 
 ## Frontend
 
+- [ ] **No automated browser test for the picker yet.** 4.4 was checked by driving it in a headless
+      browser by hand (pick, customise, create, taken name, blank). · **Soon** · Make it a
+      Playwright test in 12.4.
+
 - [ ] **The UI is getting messy.** Planned: one focused pass later with a design system, layout,
       mobile, and loading and empty states; the Space feed and sign-in pages first. · **Later** ·
       After Phase 6, once the canvas exists.
