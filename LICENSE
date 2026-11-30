@@ -1,0 +1,34 @@
+FinCanvas
+Copyright (c) 2026 Manan Bhalla and Taran Kalsi. All rights reserved.
+
+This software and its documentation (the "Software") are proprietary. The source code is made
+visible for review only. It is not open source.
+
+PERMISSION TO EVALUATE
+
+You may view the Software, download or clone it, install its dependencies, and run it on your
+own computer, only to review or evaluate it, including to assess our internship application to
+ML Research Labs. This permission is personal, can be withdrawn at any time, and ends when
+your review ends.
+
+WHAT IS NOT PERMITTED
+
+Except as allowed above, or with the prior written permission of the copyright holders, you may
+not use, copy, modify, merge, publish, distribute, sublicense, sell, host as a service, or create
+derivative works of the Software or any part of it.
+
+THIRD-PARTY SOFTWARE AND SERVICES
+
+The Software uses third-party open-source packages, which remain under their own licences (see
+each package in node_modules). It calls the Agentaus API, which is owned by Trellis Data and used
+under Trellis Data's own agreement; nothing here grants any rights in Agentaus.
+
+NO WARRANTY
+
+The Software is provided "as is", without warranty of any kind, express or implied, including
+fitness for a particular purpose. It does not give financial, tax or legal advice. In no event
+shall the copyright holders be liable for any claim, damages or other liability arising from the
+Software or its use.
+
+For any other use, contact the copyright holders through
+https://github.com/manan21bhalla/fincanvas-agentaus.

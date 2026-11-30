@@ -1,6 +1,7 @@
 {
   "name": "fincanvas",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "packageManager": "pnpm@12.23.0",
   "engines": {
