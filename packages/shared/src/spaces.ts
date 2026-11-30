@@ -60,3 +60,24 @@ export type TemplateSummary = z.infer<typeof templateSummarySchema>;
 
 export const templatesResponseSchema = z.object({ templates: z.array(templateSummarySchema) });
 export type TemplatesResponse = z.infer<typeof templatesResponseSchema>;
+
+/** POST /api/spaces/draft (4.5): a sentence describing the Space. */
+export const draftSpaceRequestSchema = z.strictObject({
+  sentence: z.string().trim().min(1, "Describe the Space in a sentence").max(500),
+});
+export type DraftSpaceRequest = z.infer<typeof draftSpaceRequestSchema>;
+
+/**
+ * The proposed blueprint. Nothing is created yet: the picker shows it in the customise step, and
+ * the user creates it with POST /api/spaces.
+ */
+export const draftSpaceResponseSchema = z.object({
+  blueprint: z.record(z.string(), z.unknown()),
+  template: z.enum(TEMPLATE_SLUGS).nullable(),
+  /** True when the AI couldn't shape it and a blank Space is offered instead. */
+  fallback: z.boolean(),
+  note: z.string().optional(),
+  /** What drafting cost, in micro-dollars (1,000,000 = AUD $1.00). */
+  costMicroAud: z.int(),
+});
+export type DraftSpaceResponse = z.infer<typeof draftSpaceResponseSchema>;

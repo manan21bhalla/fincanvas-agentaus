@@ -7,15 +7,27 @@ import {
   CHECKLIST_GROUPS,
   createSpaceResponseSchema,
   customiseBlueprint,
+  draftSpaceResponseSchema,
+  findTemplate,
   TEMPLATES,
+  type SpaceBlueprintInput,
   type SpaceTemplate,
 } from "@fincanvas/shared";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type FormEvent } from "react";
 
-/** "blank" or a template: what the user picked on the first screen. */
-type Choice = { kind: "blank" } | { kind: "template"; template: SpaceTemplate };
+/** What the user picked on the first screen: blank, a template, or a draft from a sentence. */
+type Choice =
+  | { kind: "blank" }
+  | { kind: "template"; template: SpaceTemplate }
+  | {
+      kind: "draft";
+      blueprint: SpaceBlueprintInput;
+      /** The template the AI started from, if any. */
+      template: SpaceTemplate | null;
+      note?: string;
+    };
 
 /**
  * The template picker (4.4): pick a template or start blank, then customise it before it's made.
@@ -27,7 +39,8 @@ export function NewSpace() {
   return <Customise key={choiceKey(choice)} choice={choice} onBack={() => setChoice(null)} />;
 }
 
-const choiceKey = (choice: Choice) => (choice.kind === "blank" ? "blank" : choice.template.slug);
+const choiceKey = (choice: Choice) =>
+  choice.kind === "blank" ? "blank" : choice.kind === "draft" ? "draft" : choice.template.slug;
 
 function Picker({ onPick }: { onPick: (choice: Choice) => void }) {
   return (
@@ -36,6 +49,8 @@ function Picker({ onPick }: { onPick: (choice: Choice) => void }) {
         Pick a starting point. You can untick anything you don&apos;t need and add your own before
         it&apos;s made, and change everything later.
       </p>
+      <Describe onDraft={onPick} />
+      <h2>Or start from a template</h2>
       <ul className="template-grid">
         {TEMPLATES.map((template) => (
           <li key={template.slug}>
@@ -63,10 +78,15 @@ function Picker({ onPick }: { onPick: (choice: Choice) => void }) {
 function Customise({ choice, onBack }: { choice: Choice; onBack: () => void }) {
   const router = useRouter();
   const template = choice.kind === "template" ? choice.template : null;
+  const draft = choice.kind === "draft" ? choice : null;
+  // Whether to ask about GST: a business template, or a draft that started from one.
+  const asksGst = (template ?? draft?.template)?.asksGst ?? false;
 
-  const [name, setName] = useState(template?.defaultName ?? "");
+  const [name, setName] = useState(
+    template?.defaultName ?? (draft ? String(draft.blueprint.space.name) : ""),
+  );
   const [target, setTarget] = useState("");
-  const [gst, setGst] = useState(false);
+  const [gst, setGst] = useState(draft?.blueprint.space.gst_registered ?? false);
   const [deadline, setDeadline] = useState(12);
   const [removed, setRemoved] = useState<string[]>([]);
   const [addIncome, setAddIncome] = useState<string[]>([]);
@@ -77,6 +97,16 @@ function Customise({ choice, onBack }: { choice: Choice; onBack: () => void }) {
   // The template as the user has filled it in so far, then their customisation on top.
   const base = useMemo(() => {
     const spaceName = name.trim() || "New Space";
+    if (draft) {
+      return {
+        ...draft.blueprint,
+        space: {
+          ...draft.blueprint.space,
+          name: spaceName,
+          ...(asksGst ? { gst_registered: gst } : {}),
+        },
+      };
+    }
     if (!template) return blankBlueprint(spaceName);
     return template.build({
       name: spaceName,
@@ -84,7 +114,7 @@ function Customise({ choice, onBack }: { choice: Choice; onBack: () => void }) {
       ...(template.asksGst ? { gstRegistered: gst } : {}),
       ...(template.slug === "savings-goal" ? { deadlineInMonths: deadline } : {}),
     });
-  }, [template, name, target, gst, deadline]);
+  }, [template, draft, asksGst, name, target, gst, deadline]);
   const checklist = useMemo(() => blueprintChecklist(base), [base]);
   const { blueprint, notes } = useMemo(
     () => customiseBlueprint(base, { removed, addIncome, addExpense }),
@@ -136,8 +166,16 @@ function Customise({ choice, onBack }: { choice: Choice; onBack: () => void }) {
           ← All templates
         </button>
       </p>
-      <h2>{template ? template.title : "Blank Space"}</h2>
+      <h2>{template ? template.title : draft ? "Your Space" : "Blank Space"}</h2>
       {template && <p className="muted">{template.description}</p>}
+      {draft && !draft.note && (
+        <p className="muted">
+          Drafted from your description
+          {draft.template ? `, starting from the ${draft.template.title} template` : ""}. Check it
+          over: untick what doesn&apos;t fit and add what&apos;s missing.
+        </p>
+      )}
+      {draft?.note && <p className="status-note">{draft.note}</p>}
 
       <label>
         Name
@@ -170,7 +208,7 @@ function Customise({ choice, onBack }: { choice: Choice; onBack: () => void }) {
         </label>
       )}
 
-      {template?.asksGst && (
+      {asksGst && (
         <label className="checkbox">
           <input type="checkbox" checked={gst} onChange={(e) => setGst(e.target.checked)} />
           Registered for GST
@@ -286,5 +324,74 @@ function OwnCategories({
         </button>
       </div>
     </>
+  );
+}
+
+/** "Describe it" (4.5): a sentence becomes a draft, shown in the customise step. Nothing is made yet. */
+function Describe({ onDraft }: { onDraft: (choice: Choice) => void }) {
+  const [sentence, setSentence] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function draft(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!sentence.trim()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/spaces/draft", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sentence }),
+      });
+      const body: unknown = await res.json().catch(() => null);
+      if (res.ok) {
+        const result = draftSpaceResponseSchema.parse(body);
+        onDraft({
+          kind: "draft",
+          blueprint: result.blueprint as SpaceBlueprintInput,
+          template: result.template ? (findTemplate(result.template) ?? null) : null,
+          ...(result.note ? { note: result.note } : {}),
+        });
+        return;
+      }
+      setError(
+        res.status === 401
+          ? "Please sign in first."
+          : ((body as { error?: string } | null)?.error ?? `Something went wrong (${res.status}).`),
+      );
+    } catch {
+      setError("Couldn't reach the server. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="form describe" onSubmit={draft}>
+      <label>
+        Describe it
+        <textarea
+          value={sentence}
+          onChange={(e) => setSentence(e.target.value)}
+          maxLength={500}
+          rows={3}
+          placeholder="e.g. I walk dogs on weekends and sell homemade treats at the Saturday market"
+        />
+        <span className="muted">
+          FinCanvas drafts a Space from it. You check it before it&apos;s made.
+        </span>
+      </label>
+      {error && (
+        <p className="status-error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="row">
+        <button type="submit" disabled={busy || !sentence.trim()}>
+          {busy ? "Drafting… (a few seconds)" : "Draft my Space"}
+        </button>
+      </div>
+    </form>
   );
 }

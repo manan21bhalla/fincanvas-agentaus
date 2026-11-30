@@ -1,11 +1,19 @@
+import type { AgentausClient } from "@fincanvas/agent";
 import type { Db } from "@fincanvas/db";
-import { applyBlueprint, BlueprintError, SpaceNameTakenError } from "@fincanvas/engine";
+import {
+  applyBlueprint,
+  BlueprintError,
+  draftBlueprint,
+  SpaceNameTakenError,
+} from "@fincanvas/engine";
 import {
   createSpaceRequestSchema,
+  draftSpaceRequestSchema,
   findTemplate,
   TEMPLATES,
   type BlueprintProblems,
   type CreateSpaceResponse,
+  type DraftSpaceResponse,
   type TemplatesResponse,
 } from "@fincanvas/shared";
 import { Router } from "express";
@@ -23,8 +31,49 @@ import { requireUser, signedInUser } from "../require-user";
  * wrong; 409 when the user already has a Space with that name. The template picker (4.4) and
  * "from a sentence" (4.5) both end here.
  */
-export function spacesRouter(auth: Auth | undefined, db: Db | undefined) {
+export function spacesRouter(
+  auth: Auth | undefined,
+  db: Db | undefined,
+  agentaus?: Pick<AgentausClient, "extract">,
+) {
   const router = Router();
+
+  /**
+   * POST /api/spaces/draft { sentence }: the AI proposes a blueprint from a sentence (4.5).
+   * Nothing is created; the picker shows it to customise. Always 200 with a blueprint: when the
+   * AI can't shape it, a blank one with the description and a note.
+   */
+  router.post("/spaces/draft", requireUser(auth), async (req, res) => {
+    const body = draftSpaceRequestSchema.safeParse(req.body);
+    if (!body.success) {
+      res
+        .status(400)
+        .json({ error: body.error.issues[0]?.message ?? 'Send { "sentence": "..." }' });
+      return;
+    }
+    if (!agentaus) {
+      res.status(503).json({ error: "AGENTAUS_API_KEY is not set in apps/api/.env." });
+      return;
+    }
+    // Stop paying for the call if the browser leaves.
+    const gone = new AbortController();
+    res.on("close", () => {
+      if (!res.writableFinished) gone.abort();
+    });
+    const draft = await draftBlueprint({
+      agentaus,
+      sentence: body.data.sentence,
+      signal: gone.signal,
+    });
+    const response: DraftSpaceResponse = {
+      blueprint: draft.blueprint as Record<string, unknown>,
+      template: draft.template,
+      fallback: draft.fallback,
+      ...(draft.note ? { note: draft.note } : {}),
+      costMicroAud: draft.usage.costMicroAud,
+    };
+    res.json(response);
+  });
 
   router.get("/templates", (_req, res) => {
     const body: TemplatesResponse = {

@@ -60,6 +60,10 @@ Anyone can add to it.
 
 ## Backend and data
 
+- [ ] **Drafting a Space isn't recorded in `agent_runs`.** A draft has no Space yet, and runs belong
+      to a Space, so its cost (about a cent) isn't saved anywhere. · **Later** · 11.4 (spend cap)
+      or 13.4 (cost dashboard): record per-user calls that aren't runs.
+
 - [ ] **Stuck runs.** If the server stops mid-run, the run stays `running` forever. If it stops
       right after an approval click, the action shows `approved` but never ran. · **Later** · 10.1
       (worker clean-up job) or Phase 11.

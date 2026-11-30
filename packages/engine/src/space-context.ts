@@ -69,7 +69,9 @@ export async function loadSpaceContext(
       },
       memories: {
         where: { active: true },
-        orderBy: { createdAt: "desc" },
+        // Ties broken by id: ids are UUIDv7, so time-ordered, and two facts saved in the same
+        // millisecond still come back newest first, every time.
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         take: MAX_MEMORY_FACTS,
         select: { fact: true, kind: true },
       },

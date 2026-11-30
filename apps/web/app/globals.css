@@ -386,3 +386,14 @@ button.step-button:hover {
 .notes {
   font-size: 0.875rem;
 }
+
+.describe {
+  max-width: 32rem;
+  margin-bottom: 1.5rem;
+}
+
+.status-note {
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid currentColor;
+  opacity: 0.85;
+}

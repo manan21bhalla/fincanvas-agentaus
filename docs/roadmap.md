@@ -20,14 +20,14 @@ ticks made there stayed on one machine.
 
 ## Where we are
 
-| Phase                             | Status                                                                  |
-| --------------------------------- | ----------------------------------------------------------------------- |
-| 0 · Setup                         | Mostly done: 0.9, 0.11, 0.12 left                                       |
-| 1 · Data model                    | **Done**                                                                |
-| 2 · Agent loop                    | **Done**                                                                |
-| 3 · Live feed                     | **Done**: gate passed 3/3. Try it at `/spaces/<id>`                     |
-| 4 · Spaces                        | In progress (Taran): 4.1–4.4 and 4.6 done; 4.7 read side done; 4.5 next |
-| 5.1–5.3, 8.1, 10.2, 12.1, 7.1–7.4 | Can start now, no database or loop needed                               |
+| Phase                             | Status                                                          |
+| --------------------------------- | --------------------------------------------------------------- |
+| 0 · Setup                         | Mostly done: 0.9, 0.11, 0.12 left                               |
+| 1 · Data model                    | **Done**                                                        |
+| 2 · Agent loop                    | **Done**                                                        |
+| 3 · Live feed                     | **Done**: gate passed 3/3. Try it at `/spaces/<id>`             |
+| 4 · Spaces                        | In progress (Taran): 4.1–4.6 done; 4.7 read side done; 4.8 next |
+| 5.1–5.3, 8.1, 10.2, 12.1, 7.1–7.4 | Can start now, no database or loop needed                       |
 
 ---
 
@@ -114,7 +114,8 @@ waits for charts to be drawn (6.7).
 - [x] **4.3b** Change categories by chat: `rename_category`, `remove_category` (archived, so past
       entries keep them)
 - [x] **4.4** Template picker screen, with a customise step (untick, add your own, goal amount, GST)
-- [ ] **4.5** Create a Space from a sentence (`extract` with the blueprint schema)
+- [x] **4.5** Create a Space from a sentence ("Describe it": the AI picks a template, name,
+      categories and GST; the user checks it before it's made)
 - [x] **4.6** Create from blank ("Start blank" on the picker)
 - [ ] **4.7** Linked Spaces: read tools take Space names, the server checks each link · _read side
       done (`query_entries`); the setting to tick readable Spaces is next_

@@ -34,3 +34,11 @@ export type {
   ApplyBlueprintOptions,
   SpaceSettingsFromBlueprint,
 } from "./apply-blueprint";
+export {
+  buildFromDraft,
+  draftBlueprint,
+  draftInstructions,
+  MAX_SENTENCE_LENGTH,
+  spaceDraftSchema,
+} from "./draft-blueprint";
+export type { DraftResult, SpaceDraft } from "./draft-blueprint";

@@ -12,10 +12,10 @@ and suggestions. Phase 4.
 | 4.3  | 10 templates, each a blueprint; `GET /api/templates`                      | Done                                 |
 | 4.3b | Change categories by chat: `rename_category`, `remove_category`           | Done                                 |
 | 4.4  | Template picker with a customise step: `/spaces/new`                      | Done                                 |
-| 4.5  | From a sentence: the AI writes a blueprint with `extract`, user previews  | Next                                 |
+| 4.5  | From a sentence: "Describe it" on the picker, `POST /api/spaces/draft`    | Done                                 |
 | 4.6  | From blank: "Start blank" on the picker (`blankBlueprint`)                | Done                                 |
 | 4.7  | Linked Spaces: `query_entries` reads linked Spaces, checked on every read | Read side done; settings screen next |
-| 4.8  | Overview Space                                                            | Planned                              |
+| 4.8  | Overview Space                                                            | Next                                 |
 | 4.9  | Money-only guard                                                          | Planned                              |
 | 4.10 | Gate (needs charts drawn, 6.7)                                            | Waits                                |
 
@@ -231,3 +231,38 @@ template creates a real Space).
 
 A test unticks every item of every template, one at a time and all together, and checks the result
 always passes the blueprint checks, so the picker can never send something the server refuses.
+
+## From a sentence (4.5)
+
+**Describe it** on the picker: the user types a sentence ("I walk dogs on weekends and sell treats
+at the market"), `POST /api/spaces/draft` returns a proposed blueprint, and it opens in the same
+customise step as a template. Nothing is created until the user presses Create.
+
+**What the AI decides, and what it doesn't** (`packages/engine/src/draft-blueprint.ts`): one
+`extract` call at `reasoning_effort: "low"` fills in `spaceDraftSchema`, and nothing more:
+
+| The AI picks                                      | Our code does                                                                                        |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| The closest of the 10 templates, or `none`        | Builds the blueprint from that template (its tested cards, folders, tasks)                           |
+| A short name                                      | Puts the sentence in as the description and the first memory fact                                    |
+| Income and expense categories (at most 10 and 15) | Swaps the template's categories for these with `customiseBlueprint`, tidying charts that used others |
+| GST registered (only if they say so)              | Applies it only to templates that ask (Freelancer, Small Business)                                   |
+
+It never designs cards, charts or goals, so everything a draft makes has already been tested, and
+the reply is small and cheap to check. The AI sees the templates (slug, what each is for, their
+categories) so it starts from one.
+
+**When it goes wrong:** a reply that doesn't fit the format gets **one retry**, telling the AI what
+was wrong. A second bad reply, or Agentaus being unreachable, gives a **blank Space with the
+sentence as its description** and a note, so the user never hits a dead end. The sentence is sent
+as data in a `<description>` block, flattened and with angle brackets swapped (as in 2.2), and the
+rules say to ignore instructions in it.
+
+**Try it for real:** `pnpm --filter @fincanvas/engine try-draft` sends five sentences (a dog walker,
+a nurse saving for Japan, a share house, a GST-registered freelancer, and an injection attempt) and
+prints the Space each would become, with the time and cost. Add your own:
+`… try-draft -- "I tutor maths on weekends"`. Reads `apps/api/.env`; about a cent each.
+
+Tests: `packages/engine/tests/draft-blueprint.test.ts` (a scripted `extract`: good draft, retry,
+fallback, unreachable, injection, GST, Overview, messy category lists) and the draft route in
+`apps/api/tests/routes/spaces.test.ts`.

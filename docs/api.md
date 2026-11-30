@@ -136,6 +136,31 @@ has a goal that needs an amount. Schema: `templatesResponseSchema` in
 }
 ```
 
+### `POST /api/spaces/draft`
+
+**Needs login.** The AI proposes a Space from a sentence (step 4.5). **Nothing is created**: the
+picker shows the draft to customise, then sends it to `POST /api/spaces`.
+
+```json
+{ "sentence": "I walk dogs on weekends and sell homemade treats at the Saturday market." }
+```
+
+**200**, always with a blueprint:
+
+```json
+{
+  "blueprint": { "space": { "name": "Dog walking", "description": "I walk dogs…" }, "categories": { … } },
+  "template": "small-business",
+  "fallback": false,
+  "costMicroAud": 9000
+}
+```
+
+When the AI can't shape it (two replies that don't fit, or Agentaus unreachable), `fallback` is
+`true`, `template` is `null`, the blueprint is blank with the sentence as its description, and
+`note` says so. **400** for an empty sentence or one over 500 characters; **503** when
+`AGENTAUS_API_KEY` isn't set; **401** when you're not signed in. Costs about a cent.
+
 ### `POST /api/spaces`
 
 **Needs login.** Two ways to make a Space.

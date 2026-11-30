@@ -47,9 +47,8 @@ export function createApp(env: Env, services: AppServices = {}) {
 
   app.use("/api", healthRouter());
   app.use("/api", meRouter(services.auth, services.db));
-  app.use("/api", spacesRouter(services.auth, services.db));
-
   const agentaus = services.agentaus ?? createApiAgentausClient(env);
+  app.use("/api", spacesRouter(services.auth, services.db, agentaus));
   app.use("/api", runsRouter(services.auth, services.db, agentaus));
 
   if (env.ENABLE_DEV_ROUTES) {

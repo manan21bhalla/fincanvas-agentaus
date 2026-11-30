@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   blueprintProblemsSchema,
   createSpaceResponseSchema,
+  draftSpaceResponseSchema,
   meResponseSchema,
   templatesResponseSchema,
 } from "@fincanvas/shared";
@@ -180,5 +181,90 @@ describe.skipIf(!url)("POST /api/spaces from a template", () => {
     expect(blueprintProblemsSchema.parse(badAmount.body).problems).toEqual([
       'goals.0.target: "heaps" isn\'t a dollar amount like "1500.00"',
     ]);
+  });
+});
+
+describe.skipIf(!url)("POST /api/spaces/draft (4.5)", () => {
+  const db = createTestDb();
+  const auth = createDbAuth(testAuthSettings, db);
+  const email = `draft-${randomUUID()}@example.invalid`;
+  /** A stand-in Agentaus whose extract always proposes the same draft. */
+  const agentaus = {
+    extract: async () => ({
+      data: {
+        template: "small-business",
+        name: "Dog walking",
+        income_categories: ["Dog walking"],
+        expense_categories: ["Supplies", "Fuel"],
+        gst_registered: false,
+      },
+      usage: { inputTokens: 900, cachedInputTokens: 0, outputTokens: 100, costMicroAud: 9_000 },
+    }),
+  };
+
+  afterAll(async () => {
+    await db.space.deleteMany({ where: { owner: { email } } });
+    await db.user.deleteMany({ where: { email } });
+    await db.$disconnect();
+  });
+
+  async function signedIn(services: Parameters<typeof startApi>[0]) {
+    const base = await startApi(services);
+    const person = browser(base);
+    const res = await person.request("/api/auth/sign-up/email", {
+      method: "POST",
+      body: { name: "Dee", email, password: "a long test password" },
+    });
+    if (res.status !== 200) {
+      await person.request("/api/auth/sign-in/email", {
+        method: "POST",
+        body: { email, password: "a long test password" },
+      });
+    }
+    return person;
+  }
+
+  it("proposes a blueprint and creates nothing; then it can be created as is", async () => {
+    const person = await signedIn({ auth, db, agentaus: agentaus as never });
+    const sentence = "I walk dogs on weekends";
+    const res = await person.request("/api/spaces/draft", { method: "POST", body: { sentence } });
+    expect(res.status).toBe(200);
+    const draft = draftSpaceResponseSchema.parse(res.body);
+    expect(draft).toMatchObject({
+      template: "small-business",
+      fallback: false,
+      costMicroAud: 9_000,
+    });
+    expect(await db.space.count({ where: { owner: { email } } })).toBe(0);
+
+    const created = await person.request("/api/spaces", {
+      method: "POST",
+      body: { blueprint: draft.blueprint },
+    });
+    expect(created.status).toBe(201);
+    const space = await db.space.findFirstOrThrow({
+      where: { owner: { email } },
+      include: { memories: true, categories: { orderBy: { name: "asc" } } },
+    });
+    expect(space).toMatchObject({ name: "Dog walking", description: sentence });
+    expect(space.memories.map((m) => m.fact)).toEqual([sentence]);
+    expect(space.categories.map((c) => c.name)).toEqual(["Dog walking", "Fuel", "Supplies"]);
+  });
+
+  it("needs a sentence, and Agentaus", async () => {
+    const person = await signedIn({ auth, db, agentaus: agentaus as never });
+    const empty = await person.request("/api/spaces/draft", {
+      method: "POST",
+      body: { sentence: "  " },
+    });
+    expect(empty.status).toBe(400);
+    expect(empty.body).toEqual({ error: "Describe the Space in a sentence" });
+
+    const noKey = await signedIn({ auth, db });
+    const res = await noKey.request("/api/spaces/draft", {
+      method: "POST",
+      body: { sentence: "Hi" },
+    });
+    expect(res.status).toBe(503);
   });
 });
