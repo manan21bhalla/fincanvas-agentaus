@@ -4,14 +4,19 @@
 
 - **Node.js 24 or 26.** `.node-version` pins 26 for CI.
 - **pnpm 12:** `npm install -g pnpm@12`.
-- **Docker Desktop**, for Caddy (and, optionally, a local Postgres).
-- **A Neon project in AWS Sydney (`ap-southeast-2`)**, with a branch for each developer.
-- **An Agentaus key**, one per developer.
+- **Docker Desktop**, for Caddy and a local Postgres.
+- **An Agentaus key**, one per developer. Optional: without it everything works except the AI.
+- **Optional: a Neon project in AWS Sydney (`ap-southeast-2`)**, with a branch for each developer,
+  instead of the local Postgres.
+
+The quickest path, step by step, is [Run it yourself](../README.md#run-it-yourself) in the README.
 
 ## Environment files
 
 Each program reads the `.env` in its own folder, and only gets the secrets it needs. Git ignores
-every `.env` file; `apps/api/.env.example` is the template. Production uses the hosting
+every `.env` file. Copy the templates, `apps/api/.env.example` and `packages/db/.env.example`:
+their values already work with the local Docker Postgres, and the API's has a local-only
+`BETTER_AUTH_SECRET` (the API refuses it in production), so login works straight away. Production uses the hosting
 platform's settings, never `.env` files. The web app has no `.env`: anything it read could end up
 in the browser.
 
@@ -33,11 +38,16 @@ in the browser.
 
 ```bash
 pnpm install
-pnpm db:deploy                 # apply the migrations to your Neon branch
-pnpm db:seed                   # demo users Maya and Arjun
-docker compose up -d caddy     # Caddy on http://localhost:8080
+cp apps/api/.env.example apps/api/.env        # then put your Agentaus key in it
+cp packages/db/.env.example packages/db/.env
+pnpm services:up               # Postgres and Caddy (http://localhost:8080) in Docker
+pnpm db:deploy                 # apply the migrations
+pnpm db:seed                   # demo users Maya and Arjun (generates the Prisma client first)
 pnpm dev                       # web app on 3000, API on 4000
 ```
+
+With Neon instead of Docker Postgres: put Neon's strings in both `.env` files (see above), and
+start only Caddy with `docker compose up -d caddy`.
 
 Open **http://localhost:8080**, never 3000 or 4000 directly: Caddy sends `/api/*` to the API and
 everything else to the web app, like production, so login cookies behave the same.
@@ -45,8 +55,8 @@ everything else to the web app, like production, so login cookies behave the sam
 The API's start-up lines tell you what's missing: "AGENTAUS_API_KEY is not set" or "Login is
 off". Sign in as a demo user from [the database page](database.md#demo-data).
 
-`pnpm services:up` also starts a local Postgres. If port 5432 is taken on your machine (a
-Postgres installed on Windows, or a port Windows has reserved), start only Caddy as above.
+If port 5432 is taken on your machine (a Postgres installed on Windows, or a port Windows has
+reserved), use that Postgres or Neon, and start only Caddy as above.
 
 ## Everyday commands
 

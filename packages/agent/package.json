@@ -3,23 +3,32 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "The Agentaus client and agent loop. Every Agentaus call goes through here. Server only: used by the API and the worker, never the web app.",
+  "description": "The Agentaus client, and the receipt reader with its OCR. Every Agentaus call goes through here. Server only: used by the API and the worker, never the web app.",
   "exports": {
     ".": "./src/index.ts"
   },
   "scripts": {
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "try-receipt": "tsx --env-file-if-exists=../../apps/api/.env scripts/try-receipt.ts",
+    "try-payslip": "tsx --env-file-if-exists=../../apps/api/.env scripts/try-payslip.ts"
   },
   "dependencies": {
     "@fincanvas/shared": "workspace:*",
+    "@napi-rs/canvas": "catalog:",
+    "@tesseract.js-data/eng": "catalog:",
+    "pdfjs-dist": "catalog:",
+    "sharp": "catalog:",
+    "tesseract.js": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@fincanvas/config": "workspace:*",
     "@types/node": "catalog:",
     "eslint": "catalog:",
+    "pdf-lib": "catalog:",
+    "tsx": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

@@ -62,3 +62,18 @@ export function toUsage(
   };
   return { ...tokens, costMicroAud: costMicroAud(tokens, pricing) };
 }
+
+/**
+ * Add up the usage of several calls, such as the tries at reading one payslip. Calls that
+ * reported no usage (null) are skipped; if none reported any, the result is null.
+ */
+export function addUsage(...usages: (Usage | null)[]): Usage | null {
+  const known = usages.filter((u): u is Usage => u !== null);
+  if (known.length === 0) return null;
+  return known.reduce((total, u) => ({
+    inputTokens: total.inputTokens + u.inputTokens,
+    cachedInputTokens: total.cachedInputTokens + u.cachedInputTokens,
+    outputTokens: total.outputTokens + u.outputTokens,
+    costMicroAud: total.costMicroAud + u.costMicroAud,
+  }));
+}

@@ -1,6 +1,11 @@
 "use client";
 
-import { stepDetailSchema, type FeedStep, type StepDetail } from "@fincanvas/shared";
+import {
+  responseErrorMessage,
+  stepDetailSchema,
+  type FeedStep,
+  type StepDetail,
+} from "@fincanvas/shared";
 import { useEffect, useState } from "react";
 
 /**
@@ -166,8 +171,7 @@ export function StepPanel({
     fetch(`/api/runs/${runId}/steps/${sequence}`, { signal: controller.signal, cache: "no-store" })
       .then(async (res) => {
         if (!res.ok) {
-          const body = (await res.json().catch(() => null)) as { error?: string } | null;
-          setState({ kind: "error", message: body?.error ?? `The API answered ${res.status}.` });
+          setState({ kind: "error", message: await responseErrorMessage(res) });
           return;
         }
         setState({ kind: "ready", step: stepDetailSchema.parse(await res.json()) });

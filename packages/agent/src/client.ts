@@ -214,6 +214,9 @@ export function createAgentausClient(options: AgentausClientOptions) {
       {
         messages: request.messages,
         reasoning_effort: request.reasoning_effort,
+        ...(request.max_completion_tokens === undefined
+          ? {}
+          : { max_completion_tokens: request.max_completion_tokens }),
         response_format: jsonSchemaFormat(request.name, request.schema, request.description),
       },
       callOptions.signal,

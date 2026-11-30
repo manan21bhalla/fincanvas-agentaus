@@ -1,6 +1,11 @@
 "use client";
 
-import { meResponseSchema, type MeResponse } from "@fincanvas/shared";
+import {
+  meResponseSchema,
+  responseErrorMessage,
+  UNREACHABLE_MESSAGE,
+  type MeResponse,
+} from "@fincanvas/shared";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -22,12 +27,12 @@ export function AccountPanel() {
     fetch("/api/me", { signal: controller.signal, cache: "no-store" })
       .then(async (res) => {
         if (res.status === 401) return setState({ kind: "signed-out" });
-        if (!res.ok) return setState({ kind: "error", message: `The API answered ${res.status}.` });
+        if (!res.ok) return setState({ kind: "error", message: await responseErrorMessage(res) });
         setState({ kind: "signed-in", me: meResponseSchema.parse(await res.json()) });
       })
       .catch(() => {
         if (!controller.signal.aborted) {
-          setState({ kind: "error", message: "Couldn't reach the API." });
+          setState({ kind: "error", message: UNREACHABLE_MESSAGE });
         }
       });
     return () => controller.abort();

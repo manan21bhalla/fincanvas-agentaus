@@ -6,3 +6,8 @@ export * from "./client";
 export * from "./cost";
 export * from "./errors";
 export * from "./types";
+export * from "./receipts";
+export * from "./ocr";
+export * from "./pdf";
+export * from "./payslips";
+export * from "./reading";

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { createAgentausClient } from "../src/client";
-import { AGENTAUS_PRICING, costMicroAud, type Pricing } from "../src/cost";
+import { addUsage, AGENTAUS_PRICING, costMicroAud, type Pricing } from "../src/cost";
 
 describe("costMicroAud", () => {
   it.each([
@@ -170,10 +170,38 @@ describe("every call returns token counts and cost", () => {
 });
 
 describe("the package never writes to the database", () => {
-  it("depends only on @fincanvas/shared and zod (no database client)", () => {
+  it("depends only on @fincanvas/shared, zod, and the OCR and PDF packages (no database client)", () => {
     const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
       dependencies: Record<string, string>;
     };
-    expect(Object.keys(pkg.dependencies).sort()).toEqual(["@fincanvas/shared", "zod"]);
+    expect(Object.keys(pkg.dependencies).sort()).toEqual([
+      "@fincanvas/shared",
+      "@napi-rs/canvas",
+      "@tesseract.js-data/eng",
+      "pdfjs-dist",
+      "sharp",
+      "tesseract.js",
+      "zod",
+    ]);
+  });
+});
+
+describe("addUsage", () => {
+  const a = { inputTokens: 4500, cachedInputTokens: 256, outputTokens: 300, costMicroAud: 9000 };
+  const b = { inputTokens: 4900, cachedInputTokens: 4352, outputTokens: 150, costMicroAud: 3500 };
+
+  it("adds up the calls that reported usage, and skips the ones that didn't", () => {
+    expect(addUsage(a, null, b)).toEqual({
+      inputTokens: 9400,
+      cachedInputTokens: 4608,
+      outputTokens: 450,
+      costMicroAud: 12500,
+    });
+    expect(addUsage(a)).toEqual(a);
+  });
+
+  it("is null when no call reported usage", () => {
+    expect(addUsage(null, null)).toBeNull();
+    expect(addUsage()).toBeNull();
   });
 });

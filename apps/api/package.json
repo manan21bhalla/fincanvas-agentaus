@@ -20,8 +20,13 @@
     "@fincanvas/db": "workspace:*",
     "@fincanvas/engine": "workspace:*",
     "@fincanvas/shared": "workspace:*",
+    "@napi-rs/canvas": "catalog:",
+    "@tesseract.js-data/eng": "catalog:",
     "better-auth": "catalog:",
     "express": "catalog:",
+    "pdfjs-dist": "catalog:",
+    "sharp": "catalog:",
+    "tesseract.js": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

@@ -1,5 +1,5 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
   "extends": "@fincanvas/config/tsconfig/node.json",
-  "include": ["src", "tests"]
+  "include": ["src", "scripts", "tests"]
 }
