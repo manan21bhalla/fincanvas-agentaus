@@ -15,6 +15,7 @@ function context(overrides: Partial<SpaceContext["space"]> = {}): SpaceContext {
       currency: "AUD",
       gstRegistered: true,
       businessName: "Maya's Kitchen Pty Ltd",
+      template: "small-business",
       ...overrides,
     },
     categories: [
@@ -52,11 +53,28 @@ describe("buildSystemMessage", () => {
         business_name: "Maya's Kitchen Pty Ltd",
         currency: "AUD",
         gst_registered: true,
+        is_overview: false,
       },
       categories: { income: ["Catering income"], expense: ["Ingredients"] },
       linked_spaces: [],
       memory: [{ kind: "rule", fact: "Quotes include GST" }],
     });
+  });
+
+  it("marks an Overview and lists the Spaces it reads, by name (step 4.7)", () => {
+    const overview: SpaceContext = {
+      ...context({ name: "Overview", template: "overview" }),
+      linkedSpaces: [
+        { id: "k", name: "Maya's Kitchen" },
+        { id: "p", name: "Personal" },
+      ],
+    };
+    const data = spaceData(buildSystemMessage(overview, TODAY).content) as {
+      space: { is_overview: boolean };
+      linked_spaces: string[];
+    };
+    expect(data.space.is_overview).toBe(true);
+    expect(data.linked_spaces).toEqual(["Maya's Kitchen", "Personal"]);
   });
 
   it("includes no amounts", () => {

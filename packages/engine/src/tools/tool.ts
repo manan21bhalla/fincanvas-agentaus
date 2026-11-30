@@ -20,6 +20,11 @@ export interface ToolContext {
   approved?: boolean;
   /** Names of the run's Space and its linked Spaces, by id, so labels can name a linked read. */
   spaceNames?: Record<string, string>;
+  /**
+   * True when the run's Space is an Overview: read tools then read every linked Space when the
+   * AI names none (step 4.7). For display and defaults only; every read re-checks the links.
+   */
+  readsLinkedByDefault?: boolean;
 }
 
 /** What a tool's code returns: data for the AI, and the ids of the rows behind any figure. */

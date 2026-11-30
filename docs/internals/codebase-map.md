@@ -40,6 +40,7 @@ Express 5. The only process that holds secrets.
 | `src/agentaus.ts`         | Builds the API's one Agentaus client from its settings                                                                                                                                        |
 | `src/routes/health.ts`    | `GET /api/health`                                                                                                                                                                             |
 | `src/routes/me.ts`        | `GET /api/me`: the signed-in user and their Spaces. The first route that enforces "only your own Spaces"                                                                                      |
+| `src/routes/spaces.ts`    | `POST /api/spaces`: create a Space from a blueprint (4.2); 400 with every problem, 409 for a taken name                                                                                       |
 | `src/dev/hello.ts`        | `GET /api/dev/hello`: the Phase 0 streaming test, development only                                                                                                                            |
 | `src/routes/runs.ts`      | The run endpoints (Phase 3): start a run and stream its live feed, the history, one run, one step, approval cards                                                                             |
 | `scripts/phase-2-gate.ts` | The Phase 2 gate (step 2.7): signs in as Maya, runs the gate prompts through the run endpoint, checks them against the database                                                               |
@@ -50,31 +51,41 @@ Express 5. The only process that holds secrets.
 
 Next.js 16 (App Router). Talks only to the API, over the same address.
 
-| File                                | What it's for                                                                        |
-| ----------------------------------- | ------------------------------------------------------------------------------------ |
-| `app/layout.tsx`, `app/globals.css` | The page shell and placeholder styles (the real design comes in Phase 6)             |
-| `app/page.tsx`                      | Home: API status and the account panel                                               |
-| `app/api-status.tsx`                | "API: connected", from `GET /api/health`                                             |
-| `app/account-panel.tsx`             | Who's signed in and their Spaces, from `GET /api/me`; Sign out                       |
-| `app/sign-in/`, `app/sign-up/`      | The login pages. `page.tsx` is the page, `*-form.tsx` the interactive form           |
-| `lib/auth-client.ts`                | Better Auth's browser client, and `friendlyAuthError` (error codes in plain English) |
-| `app/dev/hello/`                    | The hidden streaming test page                                                       |
-| `app/spaces/[spaceId]/`             | A Space's page: prompt bar, live feed, step side panel, Try again, history (Phase 3) |
+| File                                | What it's for                                                                                                                     |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `app/layout.tsx`, `app/globals.css` | The page shell and placeholder styles (the real design comes in Phase 6)                                                          |
+| `app/page.tsx`                      | Home: API status and the account panel                                                                                            |
+| `app/api-status.tsx`                | "API: connected", from `GET /api/health`                                                                                          |
+| `app/account-panel.tsx`             | Who's signed in and their Spaces, from `GET /api/me`; Sign out; + New Space                                                       |
+| `app/sign-in/`, `app/sign-up/`      | The login pages. `page.tsx` is the page, `*-form.tsx` the interactive form                                                        |
+| `lib/auth-client.ts`                | Better Auth's browser client, and `friendlyAuthError` (error codes in plain English)                                              |
+| `app/dev/hello/`                    | The hidden streaming test page                                                                                                    |
+| `app/spaces/[spaceId]/`             | A Space's page: prompt bar, live feed, step side panel, Try again, history (Phase 3)                                              |
+| `app/spaces/new/`                   | New Space (4.4): pick a template or start blank, then customise it (untick, add your own categories, goal amount, GST) and create |
+| `app/spaces/[spaceId]/settings/`    | A Space's settings (4.7b): tick which of your other Spaces it can read                                                            |
 
 ## packages/shared: used by the browser and the server
 
 No Node-only code. Every shape both sides read lives here as a Zod schema.
 
-| File                                | What it's for                                                                                                       |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `src/money.ts`                      | **All money maths**: cents, GST (one-eleventh, ATO rounding), multiplying by quantities, parsing and formatting AUD |
-| `src/me.ts`                         | The shape of `GET /api/me`                                                                                          |
-| `src/auth.ts`                       | Password length rules (the API and the sign-up form both use them)                                                  |
-| `src/health.ts`, `src/dev-hello.ts` | Shapes for the health check and the streaming test                                                                  |
-| `src/live-feed.ts`                  | The live feed's events (step 3.1): one Zod schema each, the `LiveFeedEvent` type, and `parseLiveFeedEvent`          |
-| `src/live-feed-state.ts`            | `applyLiveFeedEvent`, `startFeed`, `feedFromRun`: what the feed shows, as pure functions the page draws             |
-| `src/runs.ts`                       | Shapes of the run endpoints: history, run detail, step detail with its entries, approvals                           |
-| `src/sse.ts`                        | Reading and writing server-sent events (streaming)                                                                  |
+| File                                | What it's for                                                                                                                                                                  |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/money.ts`                      | **All money maths**: cents, GST (one-eleventh, ATO rounding), multiplying by quantities, parsing and formatting AUD                                                            |
+| `src/me.ts`                         | The shape of `GET /api/me`                                                                                                                                                     |
+| `src/auth.ts`                       | Password length rules (the API and the sign-up form both use them)                                                                                                             |
+| `src/health.ts`, `src/dev-hello.ts` | Shapes for the health check and the streaming test                                                                                                                             |
+| `src/live-feed.ts`                  | The live feed's events (step 3.1): one Zod schema each, the `LiveFeedEvent` type, and `parseLiveFeedEvent`                                                                     |
+| `src/live-feed-state.ts`            | `applyLiveFeedEvent`, `startFeed`, `feedFromRun`: what the feed shows, as pure functions the page draws                                                                        |
+| `src/runs.ts`                       | Shapes of the run endpoints: history, run detail, step detail with its entries, approvals                                                                                      |
+| `src/apply-blueprint.ts`            | `applyBlueprint` (4.2): checks a blueprint and creates the Space and everything in it in one transaction; links Overviews                                                      |
+| `src/draft-blueprint.ts`            | `draftBlueprint` (4.5): a sentence becomes a proposed blueprint: the AI picks a template, name, categories and GST; our code builds the rest; one retry, then a blank fallback |
+| `src/space-links.ts`                | `listSpaceLinks`, `setSpaceLinks` (4.7b): which Spaces a Space reads; only the user's own, in one transaction with charts and audit                                            |
+| `src/sse.ts`                        | Reading and writing server-sent events (streaming)                                                                                                                             |
+| `src/charts/recipe.ts`              | The chart recipe (6.1): what a chart shows, as fixed options; relative ranges only; refuses mixes that can't be drawn                                                          |
+| `src/blueprint.ts`                  | The Space blueprint (4.1): everything a new Space starts with, cross-checked; amounts as text become cents                                                                     |
+| `src/spaces.ts`                     | Shapes of the Space endpoints: the create request and response, the list of blueprint problems                                                                                 |
+| `src/templates.ts`                  | The 10 Space templates (4.3): lean blueprints built from the picker's answers; `findTemplate`                                                                                  |
+| `src/customise.ts`                  | `blueprintChecklist` and `customiseBlueprint` (4.4): what a template would create as a checklist, and the blueprint with the user's choices applied                            |
 
 ## packages/db: the database
 
@@ -107,7 +118,7 @@ cost tracking.
 ## packages/engine: the agent loop
 
 The loop that turns a prompt into tool calls and an answer. Server only; uses `packages/agent` to
-talk to Agentaus and `packages/db` for data. Built up through Phase 2.
+talk to Agentaus and `packages/db` for data. Built up through Phase 2; Phase 4 adds creating Spaces.
 
 | File                                                                               | What it's for                                                                                                                                                                                                                                                                                                     |
 | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -124,7 +135,7 @@ talk to Agentaus and `packages/db` for data. Built up through Phase 2.
 | `src/tools/labels.ts`                                                              | `LABEL_TEMPLATES`, `fillLabel`, `fromSpace`: one label template per tool (step 3.3)                                                                                                                                                                                                                               |
 | `src/tools/index.ts`                                                               | `PHASE_2_TOOLS`, the list sent to Agentaus                                                                                                                                                                                                                                                                        |
 | `src/index.ts`                                                                     | What other packages may import                                                                                                                                                                                                                                                                                    |
-| `scripts/try-prompt.ts`, `scripts/try-agent.ts`                                    | Live checks against Agentaus with Maya's demo data                                                                                                                                                                                                                                                                |
+| `scripts/try-prompt.ts`, `scripts/try-agent.ts`, `scripts/try-draft.ts`            | Live checks against Agentaus with Maya's demo data                                                                                                                                                                                                                                                                |
 | `tests/`                                                                           | Dates, prompt contents and injection, tool schemas and argument checks, and (with Postgres) who may load which Space, every tool's results, refs and audit rows, the loop (`run-agent.test.ts`) and the approval gate (`approvals.test.ts`). `tests/helpers/fake-agentaus.ts` is a scripted stand-in for Agentaus |
 
 ## packages/config: shared settings

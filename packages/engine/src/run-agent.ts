@@ -7,6 +7,7 @@ import {
 import type { Db, Prisma } from "@fincanvas/db";
 import type { LiveFeedEvent } from "@fincanvas/shared";
 import { todayIn } from "./dates";
+import { OVERVIEW_TEMPLATE } from "./apply-blueprint";
 import { loadSpaceContext } from "./space-context";
 import { buildSystemMessage, PROMPT_VERSION } from "./system-prompt";
 import { PHASE_2_TOOLS } from "./tools/index";
@@ -124,6 +125,8 @@ export async function runAgent(options: RunAgentOptions): Promise<RunResult> {
   const spaceNames = Object.fromEntries(
     [context.space, ...context.linkedSpaces].map((s) => [s.id, s.name]),
   );
+  // An Overview reads every Space it links to when a read names none (step 4.7).
+  const readsLinkedByDefault = context.space.template === OVERVIEW_TEMPLATE;
   const history = await recentMessages(db, spaceId, context.user.timeZone);
 
   const run = await db.agentRun.create({
@@ -280,7 +283,7 @@ export async function runAgent(options: RunAgentOptions): Promise<RunResult> {
         let sequence: number | undefined;
         const result = await executeToolCall(
           tools,
-          { db, userId, spaceId, agentRunId: run.id, spaceNames },
+          { db, userId, spaceId, agentRunId: run.id, spaceNames, readsLinkedByDefault },
           call.function,
           { onStart: (label) => (sequence = startStep(label, call.function.name)) },
         );

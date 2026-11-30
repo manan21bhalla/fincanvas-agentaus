@@ -195,7 +195,6 @@ export async function getStepDetail(
       durationMs: true,
       input: true,
       output: true,
-      agentRun: { select: { spaceId: true } },
     },
   });
   if (!step) return null;
@@ -203,8 +202,9 @@ export async function getStepDetail(
   const ids = entryIdsOf(step.dataRefs);
   const rows = ids.length
     ? await db.entry.findMany({
-        // Only this run's Space: a step's references can never reach another Space's rows.
-        where: { id: { in: ids }, spaceId: step.agentRun.spaceId },
+        // Only the user's own Spaces: the run's, or one it read through a link (step 4.7). A
+        // step's references can never reach another user's rows, even if a link were removed.
+        where: { id: { in: ids }, space: { ownerId: userId } },
         orderBy: [{ occurredOn: "desc" }, { id: "desc" }],
         select: {
           id: true,

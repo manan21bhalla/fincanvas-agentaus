@@ -22,3 +22,25 @@ export {
 } from "./approvals";
 export type { DecideActionOptions, DecideResult } from "./approvals";
 export { entryIdsOf, getRun, getStepDetail, listRuns, MAX_RUN_HISTORY } from "./runs";
+export {
+  addMonths,
+  applyBlueprint,
+  BlueprintError,
+  OVERVIEW_TEMPLATE,
+  SpaceNameTakenError,
+} from "./apply-blueprint";
+export type {
+  AppliedBlueprint,
+  ApplyBlueprintOptions,
+  SpaceSettingsFromBlueprint,
+} from "./apply-blueprint";
+export {
+  buildFromDraft,
+  draftBlueprint,
+  draftInstructions,
+  MAX_SENTENCE_LENGTH,
+  spaceDraftSchema,
+} from "./draft-blueprint";
+export type { DraftResult, SpaceDraft } from "./draft-blueprint";
+export { LinkNotAllowedError, listSpaceLinks, setSpaceLinks } from "./space-links";
+export type { LinkChoice } from "./space-links";

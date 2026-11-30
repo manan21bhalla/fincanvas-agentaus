@@ -13,6 +13,8 @@ export const LABEL_TEMPLATES = {
   delete_entry: "Deleting an entry",
   list_categories: "Checking your categories",
   create_category: "Adding the {name} category",
+  rename_category: "Renaming {from} to {to}",
+  remove_category: "Removing the {name} category",
 } as const;
 
 export type LabelTemplateName = keyof typeof LABEL_TEMPLATES;
@@ -33,6 +35,8 @@ export interface LabelSpaces {
   spaceId: string;
   /** Names of the run's Space and its linked Spaces, by id. */
   spaceNames?: Record<string, string>;
+  /** The run's Space is an Overview, so reads cover its linked Spaces by default (4.7). */
+  readsLinkedByDefault?: boolean;
 }
 
 /**
@@ -43,6 +47,20 @@ export function fromSpace(spaces: LabelSpaces, readSpaceId: string): string {
   if (readSpaceId === spaces.spaceId) return "";
   const name = spaces.spaceNames?.[readSpaceId];
   return name ? ` from ${name}` : " from a linked Space";
+}
+
+/**
+ * " from Maya's Kitchen and Personal" for a read across Spaces (step 4.7), by name; nothing when
+ * it reads only the run's own Space. An Overview's own name is left out: it's the Spaces it
+ * combines that matter.
+ */
+export function fromSpaces(spaces: LabelSpaces, readSpaceIds: readonly string[]): string {
+  if (readSpaceIds.length === 1) return fromSpace(spaces, readSpaceIds[0]!);
+  const shown = readSpaceIds.filter(
+    (id) => !(spaces.readsLinkedByDefault && id === spaces.spaceId),
+  );
+  const names = shown.map((id) => spaces.spaceNames?.[id] ?? "a linked Space");
+  return names.length ? ` from ${listOf(names)}` : "";
 }
 
 /** "Groceries", "Groceries and Eating out", "Groceries, Fuel and Eating out". */

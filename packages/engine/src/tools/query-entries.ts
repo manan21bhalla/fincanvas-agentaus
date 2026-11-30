@@ -11,13 +11,13 @@ import {
   toIsoDate,
 } from "./fields";
 import { entrySelect, entryView, findContact, type EntryRow } from "./records";
-import { fillLabel, fromSpace, LABEL_TEMPLATES, listOf } from "./labels";
-import { defineTool, ToolInputError } from "./tool";
+import { fillLabel, fromSpaces, LABEL_TEMPLATES, listOf, type LabelSpaces } from "./labels";
+import { defineTool, ToolInputError, type ToolContext } from "./tool";
 
 /** More rows than this in one query means the filters are too wide to be useful. */
 export const MAX_QUERY_ROWS = 10_000;
 
-const groupBy = z.enum(["category", "contact", "month", "week", "day"]);
+const groupBy = z.enum(["category", "contact", "month", "week", "day", "space"]);
 
 const input = z
   .strictObject({
@@ -39,7 +39,15 @@ const input = z
       .max(60)
       .optional()
       .describe("Only entries whose description contains this text"),
-    group_by: groupBy.optional().describe("Also give a subtotal per group"),
+    spaces: z
+      .array(nameField)
+      .min(1)
+      .max(10)
+      .optional()
+      .describe(
+        "Spaces to read, by name: this one or linked_spaces. Leave out for this Space (an Overview: all)",
+      ),
+    group_by: groupBy.optional().describe("Also give a subtotal per group (space: per Space read)"),
     compare_from: isoDate
       .optional()
       .describe(
@@ -78,8 +86,16 @@ export function weekStart(date: Date): Date {
 }
 
 /** Which group an entry falls in: a sortable key and the label the user reads. */
-export function groupOf(entry: EntryRow, by: GroupBy): { key: string; label: string } {
+export function groupOf(
+  entry: EntryRow,
+  by: GroupBy,
+  spaceNames: Record<string, string> = {},
+): { key: string; label: string } {
   switch (by) {
+    case "space": {
+      const name = spaceNames[entry.spaceId] ?? "Another Space";
+      return { key: name, label: name };
+    }
     case "category": {
       const name = entry.category?.name ?? "Uncategorised";
       return { key: name, label: name };
@@ -103,10 +119,14 @@ export function groupOf(entry: EntryRow, by: GroupBy): { key: string; label: str
 }
 
 /** Subtotals per group. Dates in order; categories and contacts biggest first. */
-export function groupEntries(entries: EntryRow[], by: GroupBy) {
+export function groupEntries(
+  entries: EntryRow[],
+  by: GroupBy,
+  spaceNames: Record<string, string> = {},
+) {
   const groups = new Map<string, { label: string; amounts: number[] }>();
   for (const entry of entries) {
-    const { key, label } = groupOf(entry, by);
+    const { key, label } = groupOf(entry, by, spaceNames);
     const group = groups.get(key) ?? { label, amounts: [] };
     group.amounts.push(entry.amountCents);
     groups.set(key, group);
@@ -117,7 +137,7 @@ export function groupEntries(entries: EntryRow[], by: GroupBy) {
     totalCents: sumCents(group.amounts),
     count: group.amounts.length,
   }));
-  if (by === "category" || by === "contact") {
+  if (by === "category" || by === "contact" || by === "space") {
     rows.sort((a, b) => b.totalCents - a.totalCents || a.name.localeCompare(b.name));
   } else {
     rows.sort((a, b) => a.key.localeCompare(b.key));
@@ -132,15 +152,15 @@ export function groupEntries(entries: EntryRow[], by: GroupBy) {
 export const queryEntries = defineTool({
   name: "query_entries",
   description:
-    "Total this Space's income, expenses or transfers for a date range, optionally filtered and grouped. Returns exact totals: quote them as given.",
+    "Total income, expenses or transfers for a date range, in this Space or linked ones, optionally filtered and grouped. Returns exact totals: quote them as given.",
   input,
   risk: "safe",
   label(q, spaces) {
     return fillLabel(LABEL_TEMPLATES.query_entries, {
       what: { income: "income", expense: "spending", transfer: "transfers" }[q.type],
       filter: q.categories?.length ? ` on ${listOf(q.categories)}` : "",
-      // Tools read only the run's own Space until Phase 4; then linked reads say which.
-      space: fromSpace(spaces, spaces.spaceId),
+      // Which Spaces it reads, by name (step 4.7); nothing for the run's own Space.
+      space: readLabel(q.spaces, spaces),
       period: periodLabel(q.from, q.to),
       comparison:
         q.compare_from && q.compare_to ? ` vs ${periodLabel(q.compare_from, q.compare_to)}` : "",
@@ -161,8 +181,22 @@ export const queryEntries = defineTool({
       : `${data.total} from ${data.count} ${data.count === 1 ? "entry" : "entries"}`;
   },
   async run(ctx, q) {
+    // Which Spaces to read: checked here against the database on every call (step 4.7), never
+    // taken from the AI or the run's context. Only this Space and Spaces it links to that are
+    // the same user's and not deleted.
+    const readable = await readableSpaces(ctx);
+    const read = chooseSpaces(q.spaces, readable, ctx.readsLinkedByDefault ?? false);
+    const readIds = read.map((s) => s.id);
+    const names = Object.fromEntries(readable.map((s) => [s.id, s.name]));
+    const combined = read.length > 1 || read[0]!.id !== ctx.spaceId;
+    if (q.type === "transfer" && read.length > 1) {
+      throw new ToolInputError(
+        "Transfers move money between your Spaces, so read together they cancel out. Ask about transfers in one Space.",
+      );
+    }
+
     const where: Prisma.EntryWhereInput = {
-      spaceId: ctx.spaceId,
+      spaceId: { in: readIds },
       deletedAt: null,
       type: q.type,
       occurredOn: { gte: fromIsoDate(q.from), lte: fromIsoDate(q.to) },
@@ -170,23 +204,30 @@ export const queryEntries = defineTool({
 
     if (q.categories?.length) {
       const known = await ctx.db.category.findMany({
-        where: { spaceId: ctx.spaceId, deletedAt: null },
+        where: { spaceId: { in: readIds }, deletedAt: null },
         orderBy: { name: "asc" },
         select: { id: true, name: true },
       });
+      // Across several Spaces a name can match one category in each: all of them count.
       const ids: string[] = [];
       for (const name of q.categories) {
-        const match = known.find((c) => sameName(c.name, name));
-        if (!match) {
+        const matches = known.filter((c) => sameName(c.name, name));
+        if (!matches.length) {
+          const available = [...new Set(known.map((c) => c.name))];
           throw new ToolInputError(
-            `Unknown category "${name}". Available: ${known.map((c) => c.name).join(", ") || "none yet"}.`,
+            `Unknown category "${name}". Available: ${available.join(", ") || "none yet"}.`,
           );
         }
-        ids.push(match.id);
+        ids.push(...matches.map((c) => c.id));
       }
       where.categoryId = { in: ids };
     }
-    if (q.contact) where.contactId = (await findContact(ctx.db, ctx.spaceId, q.contact)).id;
+    if (q.contact) {
+      where.contactId =
+        read.length === 1
+          ? (await findContact(ctx.db, read[0]!.id, q.contact)).id
+          : { in: await findContactsAcross(ctx, readIds, q.contact) };
+    }
     if (q.search) where.description = { contains: q.search, mode: "insensitive" };
 
     const find = async (from: string, to: string): Promise<EntryRow[]> => {
@@ -209,7 +250,9 @@ export const queryEntries = defineTool({
       q.compare_from && q.compare_to ? await find(q.compare_from, q.compare_to) : null;
     const totalCents = sumCents(entries.map((e) => e.amountCents));
 
-    const examples = entries.slice(0, MAX_EXAMPLE_ROWS).map(entryView);
+    const examples = entries
+      .slice(0, MAX_EXAMPLE_ROWS)
+      .map((e) => (combined ? { ...entryView(e), space: names[e.spaceId] ?? null } : entryView(e)));
     return {
       data: {
         type: q.type,
@@ -220,7 +263,16 @@ export const queryEntries = defineTool({
         ...(earlier && q.compare_from && q.compare_to
           ? { comparison: comparison(totalCents, earlier, q.compare_from, q.compare_to) }
           : {}),
-        ...(q.group_by ? { groups: groupEntries(entries, q.group_by) } : {}),
+        // Which Spaces the figures come from. An Overview's own name is left out: it's the
+        // Spaces it combines that the user cares about.
+        ...(combined
+          ? {
+              spaces: read
+                .filter((s) => !(ctx.readsLinkedByDefault && s.id === ctx.spaceId))
+                .map((s) => s.name),
+            }
+          : {}),
+        ...(q.group_by ? { groups: groupEntries(entries, q.group_by, names) } : {}),
         examples,
         // Seen live: given only a total and example rows, the AI once "broke the total down" by
         // adding up rows itself, and got it wrong. Say plainly what to do instead.
@@ -262,4 +314,98 @@ export function comparison(totalCents: number, earlier: EntryRow[], from: string
     change: signedAud(changeCents),
     change_percent: percent === null ? null : `${percent > 0 ? "+" : ""}${percent}%`,
   };
+}
+
+// --- Reading linked Spaces (step 4.7) --------------------------------------------------------
+
+interface ReadableSpace {
+  id: string;
+  name: string;
+}
+
+/**
+ * The Spaces this run may read: its own, then the Spaces it links to that belong to the same user
+ * and aren't deleted. Straight from the database each time, so a removed link takes effect at once.
+ */
+export async function readableSpaces(
+  ctx: Pick<ToolContext, "db" | "userId" | "spaceId">,
+): Promise<ReadableSpace[]> {
+  const space = await ctx.db.space.findFirst({
+    where: { id: ctx.spaceId, ownerId: ctx.userId, deletedAt: null },
+    select: {
+      id: true,
+      name: true,
+      linksOut: {
+        where: { to: { ownerId: ctx.userId, deletedAt: null } },
+        orderBy: { to: { name: "asc" } },
+        select: { to: { select: { id: true, name: true } } },
+      },
+    },
+  });
+  // executeToolCall has already checked the Space is the user's; this can't happen.
+  if (!space) throw new ToolInputError("This Space can't be found.");
+  return [{ id: space.id, name: space.name }, ...space.linksOut.map((link) => link.to)];
+}
+
+/**
+ * The Spaces a read covers. Named: each must be readable (unknown names say which are). Not
+ * named: this Space, or in an Overview this Space and every linked one.
+ */
+export function chooseSpaces(
+  requested: readonly string[] | undefined,
+  readable: readonly ReadableSpace[],
+  readsLinkedByDefault: boolean,
+): ReadableSpace[] {
+  if (!requested?.length) return readsLinkedByDefault ? [...readable] : [readable[0]!];
+  const chosen: ReadableSpace[] = [];
+  for (const name of requested) {
+    const match = readable.find((s) => sameName(s.name, name));
+    if (!match) {
+      throw new ToolInputError(
+        `Can't read a Space called "${name}". This Space can read: ${readable.map((s) => s.name).join(", ")}.`,
+      );
+    }
+    if (!chosen.includes(match)) chosen.push(match);
+  }
+  return chosen;
+}
+
+/** The label's " from …": the Spaces named, or an Overview's linked Spaces when none are. */
+function readLabel(requested: readonly string[] | undefined, spaces: LabelSpaces): string {
+  const known = spaces.spaceNames ?? {};
+  if (!requested?.length) {
+    return spaces.readsLinkedByDefault ? fromSpaces(spaces, Object.keys(known)) : "";
+  }
+  // Each name as the Space is really called; a name that matches none is shown as written
+  // (the tool itself refuses it).
+  const ids = requested.map((name) => {
+    const id = Object.keys(known).find((key) => sameName(known[key]!, name));
+    return id ?? name;
+  });
+  const named = {
+    ...spaces,
+    spaceNames: { ...Object.fromEntries(ids.map((id) => [id, id])), ...known },
+  };
+  return fromSpaces(named, [...new Set(ids)]);
+}
+
+/** Contacts called this in any of the Spaces read; at least one must exist. */
+async function findContactsAcross(
+  ctx: Pick<ToolContext, "db">,
+  spaceIds: string[],
+  name: string,
+): Promise<string[]> {
+  const contacts = await ctx.db.contact.findMany({
+    where: { spaceId: { in: spaceIds }, deletedAt: null },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true },
+  });
+  const matches = contacts.filter((c) => sameName(c.name, name));
+  if (!matches.length) {
+    const available = [...new Set(contacts.map((c) => c.name))].slice(0, MAX_EXAMPLE_ROWS);
+    throw new ToolInputError(
+      `Unknown contact "${name}". Known: ${available.join(", ") || "none yet"}.`,
+    );
+  }
+  return matches.map((c) => c.id);
 }

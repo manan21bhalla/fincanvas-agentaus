@@ -9,6 +9,7 @@ import type { Env } from "./env";
 import { healthRouter } from "./routes/health";
 import { meRouter } from "./routes/me";
 import { runsRouter } from "./routes/runs";
+import { spacesRouter } from "./routes/spaces";
 
 /** Things the app uses that are built outside it, so tests can swap them. */
 export interface AppServices {
@@ -46,8 +47,8 @@ export function createApp(env: Env, services: AppServices = {}) {
 
   app.use("/api", healthRouter());
   app.use("/api", meRouter(services.auth, services.db));
-
   const agentaus = services.agentaus ?? createApiAgentausClient(env);
+  app.use("/api", spacesRouter(services.auth, services.db, agentaus));
   app.use("/api", runsRouter(services.auth, services.db, agentaus));
 
   if (env.ENABLE_DEV_ROUTES) {

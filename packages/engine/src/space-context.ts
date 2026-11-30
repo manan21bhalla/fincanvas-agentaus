@@ -16,6 +16,8 @@ export interface SpaceContext {
     currency: string;
     gstRegistered: boolean;
     businessName: string | null;
+    /** The template it was made from; "overview" marks an Overview, which reads its links. */
+    template: string | null;
   };
   categories: { name: string; kind: "income" | "expense" }[];
   /** Spaces this one may read with tools (an Overview reads the Spaces it combines). */
@@ -52,6 +54,7 @@ export async function loadSpaceContext(
       currency: true,
       gstRegistered: true,
       businessName: true,
+      template: true,
       owner: { select: { id: true, name: true, timeZone: true } },
       categories: {
         where: { deletedAt: null },
@@ -59,13 +62,16 @@ export async function loadSpaceContext(
         select: { name: true, kind: true },
       },
       linksOut: {
-        where: { to: { deletedAt: null } },
+        // Only the user's own Spaces, never deleted ones: a link can't reach anyone else's.
+        where: { to: { ownerId: userId, deletedAt: null } },
         orderBy: { to: { name: "asc" } },
         select: { to: { select: { id: true, name: true } } },
       },
       memories: {
         where: { active: true },
-        orderBy: { createdAt: "desc" },
+        // Ties broken by id: ids are UUIDv7, so time-ordered, and two facts saved in the same
+        // millisecond still come back newest first, every time.
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         take: MAX_MEMORY_FACTS,
         select: { fact: true, kind: true },
       },
