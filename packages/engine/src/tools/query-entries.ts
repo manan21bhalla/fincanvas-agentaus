@@ -1,5 +1,5 @@
 import type { Prisma } from "@fincanvas/db";
-import { formatAud, sumCents } from "@fincanvas/shared";
+import { formatAud, roundDivide, subtractCents, sumCents } from "@fincanvas/shared";
 import { z } from "zod";
 import {
   fromIsoDate,
@@ -11,6 +11,7 @@ import {
   toIsoDate,
 } from "./fields";
 import { entrySelect, entryView, findContact, type EntryRow } from "./records";
+import { fillLabel, fromSpace, LABEL_TEMPLATES, listOf } from "./labels";
 import { defineTool, ToolInputError } from "./tool";
 
 /** More rows than this in one query means the filters are too wide to be useful. */
@@ -39,8 +40,22 @@ const input = z
       .optional()
       .describe("Only entries whose description contains this text"),
     group_by: groupBy.optional().describe("Also give a subtotal per group"),
+    compare_from: isoDate
+      .optional()
+      .describe(
+        "To compare with another period (e.g. last month): its first day. Give compare_to too",
+      ),
+    compare_to: isoDate.optional().describe("The comparison period's last day"),
   })
-  .refine((q) => q.from <= q.to, { message: '"from" must be on or before "to"', path: ["to"] });
+  .refine((q) => q.from <= q.to, { message: '"from" must be on or before "to"', path: ["to"] })
+  .refine((q) => (q.compare_from === undefined) === (q.compare_to === undefined), {
+    message: "Give both compare_from and compare_to, or neither",
+    path: ["compare_to"],
+  })
+  .refine((q) => !q.compare_from || !q.compare_to || q.compare_from <= q.compare_to, {
+    message: '"compare_from" must be on or before "compare_to"',
+    path: ["compare_to"],
+  });
 
 type GroupBy = z.infer<typeof groupBy>;
 
@@ -120,11 +135,30 @@ export const queryEntries = defineTool({
     "Total this Space's income, expenses or transfers for a date range, optionally filtered and grouped. Returns exact totals: quote them as given.",
   input,
   risk: "safe",
-  label(q) {
-    const what = { income: "income", expense: "spending", transfer: "transfers" }[q.type];
-    const filter = q.categories?.length ? ` on ${q.categories.join(", ")}` : "";
-    const by = q.group_by ? ` by ${q.group_by}` : "";
-    return `Pulling ${what}${filter}${by} for ${periodLabel(q.from, q.to)}`;
+  label(q, spaces) {
+    return fillLabel(LABEL_TEMPLATES.query_entries, {
+      what: { income: "income", expense: "spending", transfer: "transfers" }[q.type],
+      filter: q.categories?.length ? ` on ${listOf(q.categories)}` : "",
+      // Tools read only the run's own Space until Phase 4; then linked reads say which.
+      space: fromSpace(spaces, spaces.spaceId),
+      period: periodLabel(q.from, q.to),
+      comparison:
+        q.compare_from && q.compare_to ? ` vs ${periodLabel(q.compare_from, q.compare_to)}` : "",
+      grouping: q.group_by ? `, by ${q.group_by}` : "",
+    });
+  },
+  summary(data: {
+    total: string;
+    count: number;
+    comparison?: { total: string; change_percent: string | null };
+  }) {
+    if (data.comparison) {
+      const percent = data.comparison.change_percent ? ` (${data.comparison.change_percent})` : "";
+      return `${data.total} vs ${data.comparison.total}${percent}`;
+    }
+    return data.count === 0
+      ? "No entries found"
+      : `${data.total} from ${data.count} ${data.count === 1 ? "entry" : "entries"}`;
   },
   async run(ctx, q) {
     const where: Prisma.EntryWhereInput = {
@@ -155,18 +189,25 @@ export const queryEntries = defineTool({
     if (q.contact) where.contactId = (await findContact(ctx.db, ctx.spaceId, q.contact)).id;
     if (q.search) where.description = { contains: q.search, mode: "insensitive" };
 
-    const entries: EntryRow[] = await ctx.db.entry.findMany({
-      where,
-      // Newest first, so the examples are the most recent.
-      orderBy: [{ occurredOn: "desc" }, { id: "desc" }],
-      select: entrySelect,
-      take: MAX_QUERY_ROWS + 1,
-    });
-    if (entries.length > MAX_QUERY_ROWS) {
-      throw new ToolInputError(
-        `More than ${MAX_QUERY_ROWS} entries match. Use a shorter date range or more filters.`,
-      );
-    }
+    const find = async (from: string, to: string): Promise<EntryRow[]> => {
+      const rows = await ctx.db.entry.findMany({
+        where: { ...where, occurredOn: { gte: fromIsoDate(from), lte: fromIsoDate(to) } },
+        // Newest first, so the examples are the most recent.
+        orderBy: [{ occurredOn: "desc" }, { id: "desc" }],
+        select: entrySelect,
+        take: MAX_QUERY_ROWS + 1,
+      });
+      if (rows.length > MAX_QUERY_ROWS) {
+        throw new ToolInputError(
+          `More than ${MAX_QUERY_ROWS} entries match. Use a shorter date range or more filters.`,
+        );
+      }
+      return rows;
+    };
+    const entries = await find(q.from, q.to);
+    const earlier =
+      q.compare_from && q.compare_to ? await find(q.compare_from, q.compare_to) : null;
+    const totalCents = sumCents(entries.map((e) => e.amountCents));
 
     const examples = entries.slice(0, MAX_EXAMPLE_ROWS).map(entryView);
     return {
@@ -174,8 +215,11 @@ export const queryEntries = defineTool({
         type: q.type,
         from: q.from,
         to: q.to,
-        total: formatAud(sumCents(entries.map((e) => e.amountCents))),
+        total: formatAud(totalCents),
         count: entries.length,
+        ...(earlier && q.compare_from && q.compare_to
+          ? { comparison: comparison(totalCents, earlier, q.compare_from, q.compare_to) }
+          : {}),
         ...(q.group_by ? { groups: groupEntries(entries, q.group_by) } : {}),
         examples,
         // Seen live: given only a total and example rows, the AI once "broke the total down" by
@@ -183,13 +227,39 @@ export const queryEntries = defineTool({
         ...(q.group_by
           ? {}
           : {
-              note: "Quote only the total above. For any breakdown, call query_entries again with group_by; never add up the examples.",
+              note: "Quote only the totals above. For any breakdown, call query_entries again with group_by; to compare periods, use compare_from and compare_to. Never add up or compare the examples yourself.",
             }),
         ...(entries.length > examples.length
           ? { more_entries: entries.length - examples.length }
           : {}),
       },
-      refs: entries.map((e) => e.id),
+      // Both periods' entries are behind the figures, so tapping the step lists them all.
+      refs: [...entries, ...(earlier ?? [])].map((e) => e.id),
     };
   },
 });
+
+/** "+$120.00" or "-$45.50": a change, always signed. */
+function signedAud(cents: number): string {
+  return cents > 0 ? `+${formatAud(cents)}` : formatAud(cents);
+}
+
+/**
+ * The comparison with an earlier period, worked out by our code with the money helpers: its
+ * total, and the change in dollars and in whole percent (null when the earlier total is zero,
+ * since a change from nothing has no percentage).
+ */
+export function comparison(totalCents: number, earlier: EntryRow[], from: string, to: string) {
+  const earlierCents = sumCents(earlier.map((e) => e.amountCents));
+  const changeCents = subtractCents(totalCents, earlierCents);
+  const percent =
+    earlierCents === 0 ? null : roundDivide(changeCents * 100, Math.abs(earlierCents));
+  return {
+    from,
+    to,
+    total: formatAud(earlierCents),
+    count: earlier.length,
+    change: signedAud(changeCents),
+    change_percent: percent === null ? null : `${percent > 0 ? "+" : ""}${percent}%`,
+  };
+}

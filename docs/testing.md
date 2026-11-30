@@ -40,19 +40,22 @@ The engine's tool tests come in two parts: `tests/tools/tool.test.ts` checks the
 sees and every argument check with no database at all, and `tests/tools/tools.test.ts` runs each
 tool against Postgres (totals, `refs`, audit rows, and that another user's Space is refused). They
 never use the demo data, because the Phase 1 check re-seeds it while other packages' tests run.
+The live feed's state (`packages/shared/tests/live-feed-state.test.ts`) is tested without a
+browser: the page only draws what `applyLiveFeedEvent` works out.
 
 ## Live checks against Agentaus
 
 Not part of `pnpm check`: they cost a little credit and need your own key in `apps/api/.env`.
 
-| Command                                                       | What it checks                                                                                                                                             |
-| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm --filter agentaus-check check`                          | The raw Agentaus API: key, plain call, tool round trip                                                                                                     |
-| `pnpm --filter agent-live-check check`                        | `packages/agent`: `chat`, `chatStream`, `extract`                                                                                                          |
-| `pnpm --filter @fincanvas/engine try-prompt`                  | The system prompt's rules hold, with no tools                                                                                                              |
-| `pnpm --filter @fincanvas/api phase-2-gate` (with `pnpm dev`) | **The Phase 2 gate**, through the test page's route: Maya's November income, "$45 on groceries", steps and token cost, PASS/FAIL. `-- --times 3` to repeat |
-| http://localhost:8080/dev/agent (with `pnpm dev`, signed in)  | The same loop by hand, in the browser: steps, approval cards, answer, tokens and cost                                                                      |
-| `pnpm --filter @fincanvas/engine try-agent`                   | The agent loop with Maya's data: November income, "$45 on groceries", and deleting it through an approval card, PASS/FAIL                                  |
+| Command                                                              | What it checks                                                                                                                                                                     |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm --filter agentaus-check check`                                 | The raw Agentaus API: key, plain call, tool round trip                                                                                                                             |
+| `pnpm --filter agent-live-check check`                               | `packages/agent`: `chat`, `chatStream`, `extract`                                                                                                                                  |
+| `pnpm --filter @fincanvas/engine try-prompt`                         | The system prompt's rules hold, with no tools                                                                                                                                      |
+| `pnpm --filter @fincanvas/api phase-2-gate` (with `pnpm dev`)        | **The Phase 2 gate**, through the run endpoint: Maya's November income, "$45 on groceries" (dated today where she is), steps and token cost. `-- --times 3` to repeat              |
+| `pnpm --filter @fincanvas/api phase-3-gate` (with `pnpm dev`)        | **The Phase 3 gate**: "What did I spend on food this month vs last?" shows at least three live steps, and tapping "Pulling" lists the exact entries (checked against the database) |
+| http://localhost:8080/spaces/&lt;id&gt; (with `pnpm dev`, signed in) | The live feed by hand, in the browser: steps, tapping a step, approval cards, Try again, history                                                                                   |
+| `pnpm --filter @fincanvas/engine try-agent`                          | The agent loop with Maya's data: November income, "$45 on groceries", and deleting it through an approval card, PASS/FAIL                                                          |
 
 Login tests run twice: once with Better Auth's in-memory database (no Postgres needed, so they
 run everywhere), and once against Postgres to check the real tables.

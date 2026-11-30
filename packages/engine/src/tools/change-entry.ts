@@ -11,6 +11,7 @@ import {
   type EntryRow,
   type Tx,
 } from "./records";
+import { fillLabel, LABEL_TEMPLATES } from "./labels";
 import { defineTool, ToolInputError, type ToolContext } from "./tool";
 
 const shortDay = new Intl.DateTimeFormat("en-AU", {
@@ -63,7 +64,8 @@ export const updateEntry = defineTool({
   description: "Fix one entry in this Space: only the fields given change.",
   input: updateInput,
   risk: "safe",
-  label: () => "Updating an entry",
+  label: () => fillLabel(LABEL_TEMPLATES.update_entry),
+  summary: ({ updated }) => `Updated ${updated.description}, ${updated.amount}`,
   async run(ctx, change) {
     const updated = await ctx.db.$transaction(async (tx) => {
       const before = await findEntry(tx, ctx, change.entry_id);
@@ -122,7 +124,8 @@ export const deleteEntry = defineTool({
   name: "delete_entry",
   description: "Remove one entry from this Space. It stays in the history and can be restored.",
   input: z.strictObject({ entry_id: entryId }),
-  label: () => "Deleting an entry",
+  label: () => fillLabel(LABEL_TEMPLATES.delete_entry),
+  summary: ({ deleted }) => `Deleted ${deleted.description}, ${deleted.amount}`,
   // Deleting can't be undone by the AI, so the user approves it first (step 2.5).
   risk: "needs_approval",
   async confirm(ctx, { entry_id }) {

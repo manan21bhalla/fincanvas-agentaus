@@ -4,11 +4,11 @@ import { toNodeHandler } from "better-auth/node";
 import express, { type ErrorRequestHandler } from "express";
 import { createApiAgentausClient } from "./agentaus";
 import type { Auth } from "./auth";
-import { devAgentRouter } from "./dev/agent";
 import { devHelloRouter } from "./dev/hello";
 import type { Env } from "./env";
 import { healthRouter } from "./routes/health";
 import { meRouter } from "./routes/me";
+import { runsRouter } from "./routes/runs";
 
 /** Things the app uses that are built outside it, so tests can swap them. */
 export interface AppServices {
@@ -47,10 +47,11 @@ export function createApp(env: Env, services: AppServices = {}) {
   app.use("/api", healthRouter());
   app.use("/api", meRouter(services.auth, services.db));
 
+  const agentaus = services.agentaus ?? createApiAgentausClient(env);
+  app.use("/api", runsRouter(services.auth, services.db, agentaus));
+
   if (env.ENABLE_DEV_ROUTES) {
-    const agentaus = services.agentaus ?? createApiAgentausClient(env);
     app.use("/api/dev", devHelloRouter(agentaus));
-    app.use("/api/dev", devAgentRouter(services.auth, services.db, agentaus));
   }
 
   // Unknown /api routes get JSON, not Express's HTML page.

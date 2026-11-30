@@ -72,7 +72,20 @@ request ─▶ requireUser(auth) ─▶ handler in routes/me.ts ─▶ JSON
    (`event: delta`), then `event: done` with the token counts.
 4. Caddy is set to pass streamed bytes straight through, never buffering them.
 
-This is the same path the live feed will use in Phase 3.
+## A run in the live feed: `POST /api/spaces/:spaceId/runs`
+
+1. The Space page (`/spaces/<id>`) shows "Thinking about your request" at once, then `POST`s the
+   prompt and reads the response as it arrives (`fetch` + `readSseEvents`).
+2. `requireUser` lets the person through; `runsRouter` checks the prompt and calls `runAgent` in
+   `packages/engine`, which checks the Space is theirs before recording anything (404 if not).
+3. `runAgent` emits each live feed event (`run_started`, `step_started`, `step_finished`,
+   `text_delta`, `approval_needed`, `run_finished` or `run_failed`); the route writes each one
+   straight to the stream as SSE, and Caddy passes the bytes through unbuffered.
+4. The page runs each event through `applyLiveFeedEvent` (in `shared`) and draws the result.
+   Tapping a step fetches `GET /api/runs/:runId/steps/:sequence` for the side panel.
+5. Closing the page closes the request, which cancels the run.
+
+See [the live feed](live-feed.md).
 
 ## Starting the API
 

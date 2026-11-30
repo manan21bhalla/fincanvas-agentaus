@@ -112,6 +112,66 @@ combines). Schema: `meResponseSchema` in `packages/shared/src/me.ts`.
 
 401 when you're not signed in.
 
+## Runs and the live feed
+
+All signed in only, and only ever in your own Spaces: someone else's Space, run, step or card is
+the same **404** as a missing one. The shapes are in `packages/shared/src/runs.ts` and
+`live-feed.ts`. See [the live feed](internals/live-feed.md) for how they fit together.
+
+### `POST /api/spaces/:spaceId/runs`
+
+Ask a question or give an instruction in a Space: `{ "prompt": "What did I spend on food this month vs last?" }`.
+It runs the agent loop and **streams the live feed** as server-sent events while it works (the SSE
+`event:` is the event name, the data is JSON):
+
+| Event             | Data                                                                                             |
+| ----------------- | ------------------------------------------------------------------------------------------------ |
+| `run_started`     | `{ runId }`, first                                                                               |
+| `step_started`    | `{ sequence, label, toolName }`, as each step begins                                             |
+| `step_finished`   | `{ sequence, label, toolName, status, summary, entryIds, durationMs }`                           |
+| `text_delta`      | `{ text }`, a piece of the answer                                                                |
+| `approval_needed` | `{ id, toolName, title, sequence }`: a risky action waits for you                                |
+| `card_created`    | `{ cardId, boardId, cardType, title }` (from Phase 6)                                            |
+| `run_finished`    | `{ runId, status, answer, rounds, usage, pendingActions }`, last when it worked                  |
+| `run_failed`      | `{ runId, status, message, failedSequence, rounds, usage, pendingActions }`, last when it didn't |
+
+Read it with `fetch` and `readSseEvents`, then `parseLiveFeedEvent`, all from `@fincanvas/shared`.
+Before the stream starts it answers with JSON: **400** empty or too long a prompt (over 4,000
+characters), **401** signed out, **404** "That Space can't be found.", **503** no
+`AGENTAUS_API_KEY`. Closing the connection cancels the run. Spends a little Agentaus credit (about
+0.4 to 0.9 cents a prompt).
+
+### `GET /api/spaces/:spaceId/runs?limit=20`
+
+The Space's run history, newest first (at most 50): `{ "runs": [{ id, prompt, status, answer,
+startedAt, finishedAt, usage, stepCount }] }`.
+
+### `GET /api/runs/:runId`
+
+One run with its steps, for "See how I did this": the same fields plus `error`, `steps` (`sequence`,
+`label`, `summary`, `toolName`, `status`, `entryCount`, `durationMs`) and the `pendingActions` still
+waiting.
+
+### `GET /api/runs/:runId/steps/:sequence`
+
+One step with everything behind it, for the side panel: the step, its `input` (the filter the AI
+asked for), its `output` (the totals our code worked out, or `{ error }`), and `entries`: each
+entry behind its figures with `date`, `description`, formatted `amount`, `category`, `contact`,
+`source`, the `document` it came from (`{ id, type, number, label: "Invoice INV-0042" }`) and
+`deleted` (deleted since the step ran; still listed, so the step still explains its figure).
+
+### `GET /api/spaces/:spaceId/actions`
+
+The approval cards still waiting in the Space: `{ "actions": [{ id, toolName, title }] }`.
+Someone else's Space gives an empty list.
+
+### `POST /api/actions/:actionId`
+
+Answer a card: `{ "decision": "approve" }` or `{ "decision": "reject" }`. Returns
+`{ id, status, title, message, entryIds }`, with `status` `approved`, `rejected` or `failed`
+(approved, but the tool couldn't run, for example the entry was already gone). **404** if it isn't
+yours, **409** "That action is already approved." if it was decided before.
+
 ## Development only
 
 ### `GET /api/dev/hello`
@@ -119,41 +179,6 @@ combines). Schema: `meResponseSchema` in `packages/shared/src/me.ts`.
 Streams a one-line reply from Agentaus as server-sent events, to check the connection. Only
 exists when `ENABLE_DEV_ROUTES` is on (the default outside production). Spends a little
 Agentaus credit.
-
-### `POST /api/dev/agent`
-
-Runs the full agent loop for one prompt (step 2.6) and streams what happens as server-sent events.
-**Signed in only**, and only in your own Spaces. Development only (`ENABLE_DEV_ROUTES`). Spends a
-little Agentaus credit (about 0.3 to 0.8 cents a prompt). Phase 3 replaces it with the real run
-endpoints.
-
-Send `{ "spaceId": "<one of your Space ids from /api/me>", "prompt": "How much did I earn in November?" }`.
-
-| Event             | Data                                                                                                                                     |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `run_started`     | `{ runId }`, first                                                                                                                       |
-| `step`            | `{ sequence, label, toolName, status, entryIds, durationMs }`, once each step is saved                                                   |
-| `text`            | `{ text }`, a piece of the answer                                                                                                        |
-| `approval_needed` | `{ id, toolName, title }`, a risky action is waiting: show a card                                                                        |
-| `done`            | `{ runId, status, answer, rounds, usage, pendingActions, error? }`, last. `usage` has input, cached and output tokens and `costMicroAud` |
-| `error`           | `{ message }`, something broke after the stream started                                                                                  |
-
-Before the stream starts it answers with JSON instead: **400** for a bad body or an empty prompt,
-**401** signed out, **404** "That Space can't be found." (missing, deleted or not yours), **503** no
-`AGENTAUS_API_KEY`. The shapes are `devAgentRequestSchema` and `devAgentEventSchemas` in
-`packages/shared/src/dev-agent.ts`.
-
-### `GET /api/dev/actions?spaceId=…`
-
-The approval cards still waiting in one of your Spaces: `{ "actions": [{ id, toolName, title }] }`.
-Someone else's Space gives an empty list.
-
-### `POST /api/dev/actions/:id`
-
-Answer a card: `{ "decision": "approve" }` or `{ "decision": "reject" }`. Returns
-`{ id, status, title, message, entryIds }`, with `status` `approved`, `rejected` or `failed` (approved,
-but the tool couldn't run, for example the entry was already gone). **404** if it isn't yours,
-**409** "That action is already approved." if it was decided before.
 
 ## Trying it in Postman
 

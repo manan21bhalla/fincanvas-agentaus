@@ -80,7 +80,7 @@ button:disabled {
   padding-left: 1.25rem;
 }
 
-/* Agent test page (step 2.6) */
+/* A Space's page: prompt bar and live feed (Phase 3) */
 textarea,
 select {
   font: inherit;
@@ -93,6 +93,7 @@ select {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+  margin: 0.5rem 0;
 }
 
 .chip {
@@ -100,17 +101,229 @@ select {
   padding: 0.25rem 0.75rem;
 }
 
-.steps li {
-  margin-bottom: 0.25rem;
+main.space-page {
+  max-width: 72rem;
+}
+
+.feed-layout {
+  display: grid;
+  gap: 2rem;
+}
+
+.feed-layout.with-panel {
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 28rem);
+}
+
+@media (max-width: 52rem) {
+  .feed-layout.with-panel {
+    grid-template-columns: 1fr;
+  }
+}
+
+.prompt-bar {
+  display: flex;
+  gap: 0.5rem;
+  align-items: stretch;
+}
+
+.prompt-bar textarea {
+  flex: 1;
+}
+
+.run-feed {
+  margin: 1.5rem 0;
+}
+
+.thinking {
+  margin: 0.5rem 0;
+}
+
+.feed-steps {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0 1rem;
+}
+
+.feed-step {
+  margin: 0.25rem 0;
+}
+
+.step-button {
+  display: flex;
+  gap: 0.75rem;
+  align-items: baseline;
+  width: 100%;
+  text-align: left;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  border-radius: 0.5rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+button.step-button:hover {
+  border-color: color-mix(in srgb, currentColor 45%, transparent);
+}
+
+.step-text {
+  display: grid;
+  flex: 1;
+}
+
+.step-summary {
+  font-size: 0.875rem;
+  opacity: 0.75;
+}
+
+.step-time {
+  font-size: 0.875rem;
+}
+
+.mark {
+  width: 1rem;
+  font-weight: 700;
+}
+
+.mark-succeeded {
+  color: #15803d;
+}
+
+.mark-running {
+  opacity: 0.6;
+}
+
+/* A failed step stays in the feed, in red (guide, Phase 3: "Handle failure kindly"). */
+.step-failed .step-button {
+  border-color: #b91c1c;
+  color: #b91c1c;
+}
+
+.failure {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+
+.run-cost {
+  font-size: 0.875rem;
 }
 
 .card {
   padding: 0.75rem 1rem;
-  margin-bottom: 0.75rem;
+  margin: 0.75rem 0;
   border: 2px solid #d97706;
   border-radius: 0.5rem;
 }
 
 .card p {
   margin: 0 0 0.5rem;
+}
+
+.history {
+  list-style: none;
+  padding: 0;
+}
+
+.history-item {
+  padding: 0.75rem 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+}
+
+.history-prompt,
+.history-answer {
+  margin: 0 0 0.25rem;
+}
+
+.link-button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  text-decoration: underline;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* The side panel: the data behind a step (step 3.5) */
+.step-panel {
+  position: relative;
+  align-self: start;
+  padding: 1rem 1.25rem;
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-radius: 0.75rem;
+  max-height: calc(100vh - 4rem);
+  overflow: auto;
+  position: sticky;
+  top: 1rem;
+}
+
+.step-panel h2 {
+  margin-top: 0;
+  padding-right: 2rem;
+  font-size: 1.125rem;
+}
+
+.step-panel h3 {
+  font-size: 1rem;
+  margin: 1rem 0 0.25rem;
+}
+
+.panel-close {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  padding: 0.125rem 0.5rem;
+}
+
+.facts {
+  margin: 0;
+}
+
+.facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.125rem 0;
+}
+
+.facts dt {
+  opacity: 0.75;
+}
+
+.facts dd {
+  margin: 0;
+  text-align: right;
+}
+
+.entries {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.entries th,
+.entries td {
+  padding: 0.25rem 0.375rem;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  text-align: left;
+  vertical-align: top;
+}
+
+.entries .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.entries tr.deleted {
+  opacity: 0.5;
+}
+
+.doc-tag {
+  display: inline-block;
+  margin-left: 0.375rem;
+  padding: 0 0.375rem;
+  font-size: 0.75rem;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 0.25rem;
 }

@@ -13,6 +13,7 @@ import { SpaceNotFoundError } from "../src/space-context";
 import { PROMPT_VERSION } from "../src/system-prompt";
 import { fakeAgentaus, USAGE } from "./helpers/fake-agentaus";
 import { createTestDb } from "./helpers/test-db";
+import { liveFeedEventSchemas } from "@fincanvas/shared";
 
 // The agent loop against a real Postgres, with a scripted fake Agentaus (no credit spent).
 // Skipped when DATABASE_URL isn't set (CI). Makes its own users and deletes them afterwards.
@@ -109,6 +110,8 @@ describe.skipIf(!url)("runAgent in Postgres", () => {
     expect(result.steps.map((s) => [s.sequence, s.label, s.toolName, s.status])).toEqual([
       [0, FIRST_STEP_LABEL, null, "succeeded"],
       [1, "Pulling income for November 2026", "query_entries", "succeeded"],
+      // Every model call is a step: the second one wrote the answer.
+      [2, "Writing the answer", null, "succeeded"],
     ]);
     expect(new Set(result.steps[1]!.entryIds)).toEqual(new Set(space.entries.map((e) => e.id)));
 
@@ -177,7 +180,45 @@ describe.skipIf(!url)("runAgent in Postgres", () => {
     ]);
 
     // Events, in order, for the live feed.
-    expect(events.map((e) => e.type)).toEqual(["run_started", "step", "step", "text"]);
+    // The live feed (step 3.1): each step starts before it finishes, and the run ends last.
+    expect(events.map((e) => e.type)).toEqual([
+      "run_started",
+      "step_started",
+      "step_finished",
+      "step_started",
+      "step_finished",
+      "step_started",
+      "text_delta",
+      "step_finished",
+      "run_finished",
+    ]);
+    for (const event of events) {
+      const schema = liveFeedEventSchemas[event.type];
+      expect(schema.parse(event.data)).toEqual(event.data);
+    }
+    expect(events.slice(1, 5).map((e) => e.data)).toEqual([
+      { sequence: 0, label: FIRST_STEP_LABEL, toolName: null },
+      expect.objectContaining({ sequence: 0, status: "succeeded", summary: "Chose a tool" }),
+      { sequence: 1, label: "Pulling income for November 2026", toolName: "query_entries" },
+      expect.objectContaining({ sequence: 1, summary: "$570.50 from 2 entries" }),
+    ]);
+    expect(events.at(-1)).toEqual({
+      type: "run_finished",
+      data: {
+        runId: result.runId,
+        status: "succeeded",
+        answer: "You earned $570.50 in November.",
+        rounds: 2,
+        usage: result.usage,
+        pendingActions: [],
+      },
+    });
+    // The summary is saved with the step, for showing the run again later.
+    expect(saved.steps.map((s) => s.summary)).toEqual([
+      "Chose a tool",
+      "$570.50 from 2 entries",
+      "Answered",
+    ]);
   });
 
   it("saves entries with the run's id, so they trace back to it", async () => {
@@ -223,7 +264,12 @@ describe.skipIf(!url)("runAgent in Postgres", () => {
       { text: "Done." },
     ]);
     const result = await run(space.id, fake.client, "Income and categories?");
-    expect(result.steps.map((s) => s.toolName)).toEqual([null, "query_entries", "list_categories"]);
+    expect(result.steps.map((s) => s.toolName)).toEqual([
+      null,
+      "query_entries",
+      "list_categories",
+      null,
+    ]);
     const tools = fake.requests[1]!.messages.filter((m) => m.role === "tool");
     expect(tools.map((m) => m.role === "tool" && m.tool_call_id)).toEqual(["call-1-0", "call-1-1"]);
   });
@@ -244,9 +290,19 @@ describe.skipIf(!url)("runAgent in Postgres", () => {
       },
       { text: "You spent nothing on groceries." },
     ]);
-    const result = await run(space.id, fake.client, "Food spending?");
+    const events: RunEvent[] = [];
+    const result = await run(space.id, fake.client, "Food spending?", events);
     expect(result.status).toBe("succeeded");
-    expect(result.steps.map((s) => s.status)).toEqual(["succeeded", "failed", "succeeded"]);
+    expect(events.find((e) => e.type === "step_finished" && e.data.sequence === 1)).toMatchObject({
+      data: { status: "failed", summary: 'Couldn\'t do this: Unknown category "Food".' },
+    });
+    expect(result.steps.map((s) => s.status)).toEqual([
+      "succeeded", // reading
+      "failed", // the unknown category
+      "succeeded", // choosing the next step
+      "succeeded", // the corrected query
+      "succeeded", // writing the answer
+    ]);
     const toolMessage = fake.requests[1]!.messages.at(-1);
     expect(toolMessage).toMatchObject({
       role: "tool",
@@ -264,7 +320,8 @@ describe.skipIf(!url)("runAgent in Postgres", () => {
     const result = await run(space.id, fake.client, "Loop forever");
     expect(fake.requests).toHaveLength(MAX_ROUNDS);
     expect(result).toMatchObject({ status: "failed", rounds: MAX_ROUNDS });
-    expect(result.steps).toHaveLength(1 + MAX_ROUNDS);
+    // Each round is a model call and a tool call.
+    expect(result.steps).toHaveLength(2 * MAX_ROUNDS);
     expect(result.answer).toContain("too many steps");
     expect(result.answer).toContain("Pulling income for November 2026");
     const saved = await db.agentRun.findUniqueOrThrow({ where: { id: result.runId } });
@@ -277,7 +334,23 @@ describe.skipIf(!url)("runAgent in Postgres", () => {
     const fake = fakeAgentaus([
       new AgentausError("busy", "Agentaus is busy. Try again in a minute."),
     ]);
-    const result = await run(space.id, fake.client, "Hello");
+    const events: RunEvent[] = [];
+    const result = await run(space.id, fake.client, "Hello", events);
+    // The feed shows step 0 failed, then run_failed pointing at it, so it can be marked red.
+    expect(events.map((e) => e.type)).toEqual([
+      "run_started",
+      "step_started",
+      "step_finished",
+      "run_failed",
+    ]);
+    expect(events.at(-1)).toMatchObject({
+      type: "run_failed",
+      data: {
+        status: "failed",
+        message: "Sorry, I couldn't finish that. Agentaus is busy. Try again in a minute.",
+        failedSequence: 0,
+      },
+    });
     expect(result).toMatchObject({
       status: "failed",
       answer: "Sorry, I couldn't finish that. Agentaus is busy. Try again in a minute.",
@@ -333,10 +406,38 @@ describe.skipIf(!url)("runAgent in Postgres", () => {
     const sent = fake.requests[0]!.messages;
     expect(sent.slice(1).map((m) => m.content)).toEqual([
       "Earlier messages in this Space are not shown.",
-      ...Array.from({ length: 10 }, (_, i) => `message ${i + 3}`),
+      // Each marked with the day it was sent where the user is (Sydney: 11 am, 1 November).
+      ...Array.from({ length: 10 }, (_, i) => `[Sent Sunday 1 November 2026] message ${i + 3}`),
       "And now?",
     ]);
-    expect(sent[2]).toEqual({ role: "user", content: "message 3" });
+    expect(sent[2]).toEqual({ role: "user", content: "[Sent Sunday 1 November 2026] message 3" });
+  });
+
+  it("dates earlier messages in the user's time zone, so yesterday's 'today' isn't taken as today", async () => {
+    const space = await newSpace();
+    // 2 pm Sunday in UTC is already 1 am Monday in Sydney.
+    await db.message.create({
+      data: {
+        spaceId: space.id,
+        role: "assistant",
+        content: "Saved $45.00 for groceries today.",
+        createdAt: new Date("2026-11-28T12:00:00Z"),
+      },
+    });
+    await db.message.create({
+      data: {
+        spaceId: space.id,
+        role: "user",
+        content: "Thanks",
+        createdAt: new Date("2026-11-29T14:00:00Z"),
+      },
+    });
+    const fake = fakeAgentaus([{ text: "Hi." }]);
+    await run(space.id, fake.client, "Hello");
+    expect(fake.requests[0]!.messages.slice(1, 3).map((m) => m.content)).toEqual([
+      "[Sent Saturday 28 November 2026] Saved $45.00 for groceries today.",
+      "[Sent Monday 30 November 2026] Thanks",
+    ]);
   });
 
   it("refuses someone else's Space before recording anything", async () => {

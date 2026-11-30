@@ -97,14 +97,14 @@ sees** and **the code that runs it**. Both come from one strict Zod schema, so t
 apart. `PHASE_2_TOOLS` lists them; `toolDefinitions(PHASE_2_TOOLS)` is what goes in the request's
 `tools`.
 
-| Tool              | What it does                                                                                                                                                                 | Changes data |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| `query_entries`   | Total income, expenses or transfers for a date range; filter by categories, contact, words in the description; group by category, contact, month, week (Monday start) or day | No           |
-| `add_entries`     | Save 1 to 20 income or expense entries. Checks them all first: one mistake saves nothing                                                                                     | Yes          |
-| `update_entry`    | Change only the fields given on one entry                                                                                                                                    | Yes          |
-| `delete_entry`    | Soft-delete one entry (it stays in the history). **Needs approval** (step 2.5)                                                                                               | Yes          |
-| `list_categories` | The Space's categories, with how many entries each has                                                                                                                       | No           |
-| `create_category` | Add a category; does nothing if it exists, brings back a deleted one                                                                                                         | Yes          |
+| Tool              | What it does                                                                                                                                                                                                                                                                                       | Changes data |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| `query_entries`   | Total income, expenses or transfers for a date range; filter by categories, contact, words in the description; group by category, contact, month, week (Monday start) or day; **compare with another period** (`compare_from`, `compare_to`: our code works out the change in dollars and percent) | No           |
+| `add_entries`     | Save 1 to 20 income or expense entries. Checks them all first: one mistake saves nothing                                                                                                                                                                                                           | Yes          |
+| `update_entry`    | Change only the fields given on one entry                                                                                                                                                                                                                                                          | Yes          |
+| `delete_entry`    | Soft-delete one entry (it stays in the history). **Needs approval** (step 2.5)                                                                                                                                                                                                                     | Yes          |
+| `list_categories` | The Space's categories, with how many entries each has                                                                                                                                                                                                                                             | No           |
+| `create_category` | Add a category; does nothing if it exists, brings back a deleted one                                                                                                                                                                                                                               | Yes          |
 
 ### How a tool call runs
 
@@ -161,13 +161,16 @@ one prompt. In order:
 2. **Create the `agent_runs` row** (trigger `prompt`, the prompt, `prompt_version`) and save the
    prompt to `messages`. Emits `run_started`.
 3. **Build the messages:** the system message (rules, today, the Space as data), then the **last 10
-   messages in this Space**, oldest first, then the new prompt. If there are older ones, a one-line
-   note says "Earlier messages in this Space are not shown."
+   messages in this Space**, oldest first, **each marked with the day it was sent in the user's
+   time zone** (`[Sent Sunday 29 November 2026] …`), then the new prompt. If there are older ones,
+   a one-line note says "Earlier messages in this Space are not shown."
 4. **Call `chatStream`** with our tools only and `reasoning_effort: "high"` (the main agent). Text
    is passed on as it arrives (`text` events).
 5. **Save the call's tokens and cost on the run straight away**, so a run that fails later still
    shows what it spent.
-6. The first reply finishes step 0, **"Reading your request"**, timed from the start.
+6. **Every model call is a step**, so the feed never looks frozen while Agentaus thinks. The first
+   is step 0, **"Reading your request"**, from the start; later ones start as "Thinking it through"
+   and finish as "Choosing the next step" or "Writing the answer".
 7. **If the reply has tool calls:** push the assistant message back exactly as it came (the API
    requires it, extra fields and all), then for each call in order: `executeToolCall` (Zod check,
    Space check, run), save a `run_steps` row, and push a `tool` message with the matching
@@ -198,9 +201,10 @@ one prompt. In order:
 
 ### Events
 
-`onEvent` gets `run_started`, `step` (each step once it's saved), `text` (pieces of the answer)
-and `approval_needed` (a card to show; step 2.5).
-Step 2.6's test page shows them; Phase 3 turns them into the live feed's event types.
+`onEvent` gets the live feed's events (step 3.1): `run_started`, `step_started`,
+`step_finished` (with a short summary written by our code), `text_delta`, `approval_needed`, and
+`run_finished` or `run_failed` last. They're defined in `packages/shared/src/live-feed.ts`; see
+[the live feed](live-feed.md).
 
 ### Not yet
 
@@ -238,29 +242,11 @@ sending emails and scheduling automations. **The AI can't approve these itself.*
 Not yet: an **Edit** button on the card (the guide's "Send / Edit / Cancel" is for documents,
 Phase 7), and the later setting to skip the card with a 10-second undo instead.
 
-## The test page (step 2.6)
+## The test page (step 2.6), now the Space page
 
-**http://localhost:8080/dev/agent** (signed in; development only). Pick one of your Spaces, type a
-prompt or click one of the three gate prompts, and press **Run**. You see:
-
-- **Steps** as each is saved: "Reading your request", "Pulling income for November 2026", with how
-  long it took, the tool, and how many entries are behind it.
-- **Waiting for you:** an approval card for each risky action, with **Approve** and **Cancel**.
-  Cards still waiting from earlier runs appear when you pick the Space.
-- **Answer**, streamed as it arrives.
-- The run's status, rounds, input tokens (and how many were cached), output tokens and cost.
-
-How it fits together: the page `POST`s to `/api/dev/agent` and reads the SSE stream with `fetch`
-and `readSseEvents` (not `EventSource`, which can't `POST` and reconnects by itself, which would
-start a second paid run). The API route (`apps/api/src/dev/agent.ts`) checks the body, then calls
-`runAgent` with an `onEvent` that writes each event to the stream; the shapes are in
-`packages/shared/src/dev-agent.ts`, so the page parses exactly what the API sends. The stream only
-opens on the first event, so errors found before the run starts (bad body, someone else's Space)
-are plain JSON with the right status. Closing the page cancels the run. The buttons call
-`POST /api/dev/actions/:id`, which calls `decideAction`. See the [API reference](../api.md#post-apidevagent).
-
-`/api/dev/hello` already uses `packages/agent`'s `chatStream`, the other half of this step in the
-roadmap.
+Step 2.6 built a test page at `/dev/agent`. Phase 3 replaced it: each Space now has its own page,
+**http://localhost:8080/spaces/&lt;id&gt;** (open it from the Space list on the home page), with
+the live feed, and the run endpoints replaced its test routes. See [the live feed](live-feed.md).
 
 ### Try it for real
 
@@ -284,6 +270,14 @@ week in November?"`. The runs stay in the database like real ones. Measured on 3
 350 output, **about 0.3 cents a question**. The first call in a while, before the cache is warm,
 cost about 1.4 cents.
 
+**Found by the Phase 3 checks (prompt version 3, 30 November 2026):** at 1 am in Sydney (still
+29 November in UTC), "I spent $45 on groceries" was saved for 29 November. With no history the AI
+always picked the right date, so the cause was the chat history: earlier answers said "today
+(Sunday 29 November)", and with no dates on the messages the AI took that as today. Each history
+message now carries the day it was sent in the user's time zone, and rule 8 says to use today's
+date when none is given. The gate now checks the date. (Maya's history had copies of the wrong
+answers from before the fix, so `pnpm db:seed` reset it; two gate runs in a row then passed.)
+
 **Found by this check (prompt version 2):** asked for November's income, the AI once gave the
 right total and then "broke it down" by adding up the example rows itself, with both subtotals
 wrong ($8,994.60 and $5,590.40 instead of $7,449.60 and $5,589.90). Rule 2 now says never to add
@@ -296,9 +290,9 @@ up, split or compare amounts, not even a tool's example rows, and `query_entries
 The guide: _"the test page answers 'How much did I earn in November?' correctly for Maya, 'I spent
 $45 on groceries' saves an entry, and both runs show their steps and token cost."_
 
-`pnpm --filter @fincanvas/api phase-2-gate` checks exactly that, the way the test page does it.
-It signs in as Maya over HTTP, sends both prompts to `POST /api/dev/agent`, reads the stream as the
-page does, and checks each claim against the database:
+`pnpm --filter @fincanvas/api phase-2-gate` checks exactly that, the way the page does it.
+It signs in as Maya over HTTP, sends both prompts to `POST /api/spaces/:id/runs` (the run
+endpoint, since Phase 3), reads the stream as the feed does, and checks each claim against the database:
 
 | Claim                             | How it's checked                                                                                                                                                       |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

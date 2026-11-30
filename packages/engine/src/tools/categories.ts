@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { nameField, sameName } from "./fields";
 import { writeAudit } from "./records";
+import { fillLabel, LABEL_TEMPLATES } from "./labels";
 import { defineTool } from "./tool";
 
 const kind = z.enum(["income", "expense"]);
@@ -10,7 +11,9 @@ export const listCategories = defineTool({
   description: "List this Space's categories, with how many entries each has.",
   input: z.strictObject({ kind: kind.optional().describe("Only income or only expense") }),
   risk: "safe",
-  label: () => "Checking your categories",
+  label: () => fillLabel(LABEL_TEMPLATES.list_categories),
+  summary: ({ categories }) =>
+    `${categories.length} ${categories.length === 1 ? "category" : "categories"}`,
   async run(ctx, q) {
     const categories = await ctx.db.category.findMany({
       where: { spaceId: ctx.spaceId, deletedAt: null, ...(q.kind ? { kind: q.kind } : {}) },
@@ -48,7 +51,13 @@ export const createCategory = defineTool({
     kind,
   }),
   risk: "safe",
-  label: ({ name }) => `Adding the ${name} category`,
+  label: ({ name }) => fillLabel(LABEL_TEMPLATES.create_category, { name }),
+  summary: ({ category, created, note }) =>
+    !created
+      ? `${category.name} is already there`
+      : note === "Restored."
+        ? `Brought back ${category.name}`
+        : `Added ${category.name}`,
   async run(ctx, { name, kind }) {
     return ctx.db.$transaction(async (tx) => {
       const sameKind = await tx.category.findMany({

@@ -27,4 +27,13 @@ export {
   toolDefinitions,
   toolParameters,
 } from "./tool";
-export type { PendingActionView, Tool, ToolCallResult, ToolContext, ToolOutput } from "./tool";
+export type {
+  PendingActionView,
+  Tool,
+  ToolCallResult,
+  ToolContext,
+  ToolOutput,
+  ToolCallHooks,
+} from "./tool";
+export { fillLabel, fromSpace, LABEL_TEMPLATES, listOf } from "./labels";
+export type { LabelSpaces, LabelTemplateName } from "./labels";

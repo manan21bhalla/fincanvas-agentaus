@@ -5,6 +5,7 @@ import {
   type ChatResponse,
 } from "@fincanvas/agent";
 import type { Db, Prisma } from "@fincanvas/db";
+import type { LiveFeedEvent } from "@fincanvas/shared";
 import { todayIn } from "./dates";
 import { loadSpaceContext } from "./space-context";
 import { buildSystemMessage, PROMPT_VERSION } from "./system-prompt";
@@ -22,6 +23,9 @@ export const MAX_PROMPT_LENGTH = 4000;
 
 /** The label of the first step of every run. */
 export const FIRST_STEP_LABEL = "Reading your request";
+
+/** The label of each later model call, until it's known whether it answers or picks a tool. */
+export const THINKING_LABEL = "Thinking it through";
 
 /** A prompt we won't run: empty or too long. Checked before anything is saved. */
 export class RunInputError extends Error {
@@ -45,18 +49,18 @@ export interface RunStepView {
   label: string;
   toolName: string | null;
   status: "succeeded" | "failed";
+  /** The short result, written by our code: "$13,039.50 from 11 entries". */
+  summary: string;
   /** Ids of the entries behind the step's figures. */
   entryIds: string[];
   durationMs: number;
 }
 
-/** What happens during a run, as it happens. Phase 3 turns these into the live feed. */
-export type RunEvent =
-  | { type: "run_started"; runId: string }
-  | { type: "step"; step: RunStepView }
-  | { type: "text"; text: string }
-  /** A risky call is waiting: show its approval card (step 2.5). */
-  | { type: "approval_needed"; action: PendingActionView };
+/**
+ * What happens during a run, as it happens: exactly the live feed's events (step 3.1), defined
+ * in @fincanvas/shared so the API and the web app read the same shapes.
+ */
+export type RunEvent = LiveFeedEvent;
 
 export interface RunResult {
   runId: string;
@@ -116,13 +120,17 @@ export async function runAgent(options: RunAgentOptions): Promise<RunResult> {
 
   // The permission check comes first: nothing is recorded for someone else's Space.
   const context = await loadSpaceContext(db, { userId, spaceId });
-  const history = await recentMessages(db, spaceId);
+  // So step labels can say which Space a linked read came from.
+  const spaceNames = Object.fromEntries(
+    [context.space, ...context.linkedSpaces].map((s) => [s.id, s.name]),
+  );
+  const history = await recentMessages(db, spaceId, context.user.timeZone);
 
   const run = await db.agentRun.create({
     data: { spaceId, userId, trigger: "prompt", prompt, promptVersion: PROMPT_VERSION },
     select: { id: true },
   });
-  emit({ type: "run_started", runId: run.id });
+  emit({ type: "run_started", data: { runId: run.id } });
   await db.message.create({ data: { spaceId, role: "user", content: prompt, agentRunId: run.id } });
 
   const messages: ChatMessage[] = [
@@ -139,17 +147,32 @@ export async function runAgent(options: RunAgentOptions): Promise<RunResult> {
   };
   const steps: RunStepView[] = [];
   const pendingActions: PendingActionView[] = [];
-  let sequence = 0;
+  let nextSequence = 0;
   let rounds = 0;
+  /** The step that failed, when the run fails because of one. */
+  let failedSequence: number | null = null;
+
+  /** Announce a step as it begins, and give it its number. */
+  function startStep(label: string, toolName: string | null): number {
+    const sequence = nextSequence++;
+    emit({ type: "step_started", data: { sequence, label, toolName } });
+    return sequence;
+  }
 
   /** Save a finished step and announce it. */
-  async function saveStep(step: Omit<RunStepView, "sequence">, startedAt: Date, io: StepIo = {}) {
-    const view: RunStepView = { sequence: sequence++, ...step };
+  async function saveStep(
+    sequence: number,
+    step: Omit<RunStepView, "sequence">,
+    startedAt: Date,
+    io: StepIo = {},
+  ) {
+    const view: RunStepView = { sequence, ...step };
     await db.runStep.create({
       data: {
         agentRunId: run.id,
         sequence: view.sequence,
         label: view.label,
+        summary: view.summary,
         toolName: view.toolName,
         input: asJson(io.input),
         output: asJson(io.output),
@@ -160,7 +183,7 @@ export async function runAgent(options: RunAgentOptions): Promise<RunResult> {
       },
     });
     steps.push(view);
-    emit({ type: "step", step: view });
+    emit({ type: "step_finished", data: view });
   }
 
   async function finish(
@@ -179,6 +202,25 @@ export async function runAgent(options: RunAgentOptions): Promise<RunResult> {
       where: { id: run.id },
       data: { status, finishedAt: new Date(), error: error ?? null },
     });
+    if (status === "succeeded" || status === "awaiting_approval") {
+      emit({
+        type: "run_finished",
+        data: { runId: run.id, status, answer, rounds, usage: { ...usage }, pendingActions },
+      });
+    } else {
+      emit({
+        type: "run_failed",
+        data: {
+          runId: run.id,
+          status,
+          message: answer || "Cancelled.",
+          failedSequence,
+          rounds,
+          usage: { ...usage },
+          pendingActions,
+        },
+      });
+    }
     return {
       runId: run.id,
       status,
@@ -191,29 +233,42 @@ export async function runAgent(options: RunAgentOptions): Promise<RunResult> {
     };
   }
 
-  const readingStarted = new Date();
+  // Every model call is a step, so the feed never looks frozen while Agentaus thinks. Step 0
+  // ("Reading your request") starts at once: the first reply can take seconds.
+  let modelStep: { sequence: number; label: string; startedAt: Date } | null = null;
   try {
     while (rounds < MAX_ROUNDS) {
       rounds++;
+      const label = rounds === 1 ? FIRST_STEP_LABEL : THINKING_LABEL;
+      modelStep = { sequence: startStep(label, null), label, startedAt: new Date() };
       const reply = await streamReply(agentaus, messages, definitions, signal, (text) =>
-        emit({ type: "text", text }),
+        emit({ type: "text_delta", data: { text } }),
       );
       await addUsage(db, run.id, usage, reply);
-
-      if (rounds === 1) {
-        await saveStep(
-          {
-            label: FIRST_STEP_LABEL,
-            toolName: null,
-            status: "succeeded",
-            entryIds: [],
-            durationMs: Date.now() - readingStarted.getTime(),
-          },
-          readingStarted,
-        );
-      }
-
       const calls = reply.message.tool_calls ?? [];
+
+      // Now we know what the call did, the step can say so. Only what's known: the AI may
+      // choose more tools after seeing the results.
+      const chose = calls.length === 1 ? "Chose a tool" : `Chose ${calls.length} tools`;
+      await saveStep(
+        modelStep.sequence,
+        {
+          label:
+            rounds === 1
+              ? FIRST_STEP_LABEL
+              : calls.length
+                ? "Choosing the next step"
+                : "Writing the answer",
+          toolName: null,
+          status: "succeeded",
+          summary: calls.length ? chose : rounds === 1 ? "Ready to answer" : "Answered",
+          entryIds: [],
+          durationMs: Date.now() - modelStep.startedAt.getTime(),
+        },
+        modelStep.startedAt,
+      );
+      modelStep = null;
+
       if (calls.length === 0) {
         return await finish("succeeded", (reply.message.content ?? "").trim());
       }
@@ -222,17 +277,22 @@ export async function runAgent(options: RunAgentOptions): Promise<RunResult> {
       messages.push(reply.message);
       for (const call of calls) {
         const startedAt = new Date();
+        let sequence: number | undefined;
         const result = await executeToolCall(
           tools,
-          { db, userId, spaceId, agentRunId: run.id },
+          { db, userId, spaceId, agentRunId: run.id, spaceNames },
           call.function,
+          { onStart: (label) => (sequence = startStep(label, call.function.name)) },
         );
         if (!result.ok && result.cause) logError(`Tool ${result.name} failed`, result.cause);
+        sequence ??= startStep(result.label, result.name);
         await saveStep(
+          sequence,
           {
             label: result.label,
             toolName: result.name,
             status: result.ok ? "succeeded" : "failed",
+            summary: result.summary,
             entryIds: result.ok ? result.refs : [],
             durationMs: Date.now() - startedAt.getTime(),
           },
@@ -241,7 +301,7 @@ export async function runAgent(options: RunAgentOptions): Promise<RunResult> {
         );
         if (result.ok && result.pendingAction) {
           pendingActions.push(result.pendingAction);
-          emit({ type: "approval_needed", action: result.pendingAction });
+          emit({ type: "approval_needed", data: { ...result.pendingAction, sequence } });
         }
         messages.push({ role: "tool", tool_call_id: call.id, content: result.content });
       }
@@ -253,16 +313,20 @@ export async function runAgent(options: RunAgentOptions): Promise<RunResult> {
       `Stopped after ${MAX_ROUNDS} rounds of tool calls without an answer`,
     );
   } catch (err) {
-    if (steps.length === 0) {
+    if (modelStep) {
+      // It failed while Agentaus was working: that step is the one that failed.
+      failedSequence = modelStep.sequence;
       await saveStep(
+        modelStep.sequence,
         {
-          label: FIRST_STEP_LABEL,
+          label: modelStep.label,
           toolName: null,
           status: "failed",
+          summary: signal?.aborted ? "Cancelled" : "Couldn't get an answer",
           entryIds: [],
-          durationMs: Date.now() - readingStarted.getTime(),
+          durationMs: Date.now() - modelStep.startedAt.getTime(),
         },
-        readingStarted,
+        modelStep.startedAt,
       );
     }
     if (signal?.aborted) return finish("cancelled", "", "Cancelled");
@@ -284,15 +348,24 @@ const asJson = (value: unknown) =>
   value === undefined ? undefined : (value as Prisma.InputJsonValue);
 
 /**
- * The last HISTORY_MESSAGES messages in the Space, oldest first. When there are more, a note
- * says so: the AI shouldn't assume it has seen the whole conversation.
+ * The last HISTORY_MESSAGES messages in the Space, oldest first, each marked with the day it was
+ * sent in the user's time zone. When there are more, a note says so: the AI shouldn't assume it
+ * has seen the whole conversation.
+ *
+ * The dates matter. Seen live (30 Nov 2026, in Sydney): earlier answers said "today (Sunday 29
+ * November)", and without dates on them the AI took that as today and saved a new entry a day
+ * early, even though the system message gave the right date.
  */
-async function recentMessages(db: Db, spaceId: string): Promise<ChatMessage[]> {
+export async function recentMessages(
+  db: Db,
+  spaceId: string,
+  timeZone: string,
+): Promise<ChatMessage[]> {
   const rows = await db.message.findMany({
     where: { spaceId },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: HISTORY_MESSAGES + 1,
-    select: { role: true, content: true },
+    select: { role: true, content: true, createdAt: true },
   });
   const older = rows.length > HISTORY_MESSAGES;
   const recent = rows.slice(0, HISTORY_MESSAGES).reverse();
@@ -300,7 +373,10 @@ async function recentMessages(db: Db, spaceId: string): Promise<ChatMessage[]> {
     ...(older
       ? [{ role: "system" as const, content: "Earlier messages in this Space are not shown." }]
       : []),
-    ...recent.map((m) => ({ role: m.role, content: m.content })),
+    ...recent.map((m) => ({
+      role: m.role,
+      content: `[Sent ${todayIn(timeZone, m.createdAt).label}] ${m.content}`,
+    })),
   ];
 }
 

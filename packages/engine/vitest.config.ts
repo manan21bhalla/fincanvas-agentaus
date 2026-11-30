@@ -8,4 +8,8 @@ try {
   // No packages/db/.env: use whatever is already in the environment.
 }
 
-export default defineConfig({});
+export default defineConfig({
+  // Database tests can be slow when every package's tests run at once (Turborepo); 5 s isn't
+  // always enough for the first one to set up its users.
+  test: { testTimeout: 15_000, hookTimeout: 30_000 },
+});

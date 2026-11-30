@@ -60,7 +60,8 @@ Every foreign key has an index, and a test fails if a new one doesn't.
 - `agent_runs`: one per prompt. Status, the prompt, `prompt_version` (the system prompt it used),
   `input_tokens`, `cached_input_tokens` (the part served from Agentaus's cache, $0 today),
   `output_tokens`, and `cost_micro_aud` (1,000,000 = $1.00), all added up over the run's calls.
-- `run_steps`: each step, numbered from 0, with its label, tool, input, output and `data_refs`
+- `run_steps`: each step, numbered from 0, with its label, `summary` ("$13,039.50 from 11
+  entries", Phase 3), tool, input, output and `data_refs`
   (`[{ "table": "entries", "ids": [...] }]`, the rows behind it).
 - `messages`: each Space's chat, the prompt and answer of each run.
 - `pending_actions`: a risky tool call waiting for the user's yes (step 2.5). The tool, the AI's
