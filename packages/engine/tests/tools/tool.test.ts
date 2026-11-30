@@ -39,7 +39,7 @@ function objectsIn(schema: unknown): Record<string, unknown>[] {
 describe("tool definitions", () => {
   const definitions = toolDefinitions(PHASE_2_TOOLS);
 
-  it("offers the six Phase 2 tools, each with a one-line description", () => {
+  it("offers the Phase 2 tools and the 4.3b category tools, each with a one-line description", () => {
     expect(definitions.map((d) => d.function.name)).toEqual([
       "query_entries",
       "add_entries",
@@ -47,6 +47,8 @@ describe("tool definitions", () => {
       "delete_entry",
       "list_categories",
       "create_category",
+      "rename_category",
+      "remove_category",
     ]);
     for (const d of definitions) {
       expect(d.type).toBe("function");
@@ -67,7 +69,7 @@ describe("tool definitions", () => {
     const text = JSON.stringify(definitions);
     expect(text).not.toContain("$schema");
     expect(text).not.toContain('"pattern"');
-    // All six are resent on every call; keep them well under ~1,500 tokens.
+    // All of them are resent on every call; keep them well under ~1,500 tokens.
     expect(text.length).toBeLessThan(6000);
   });
 
@@ -155,8 +157,14 @@ describe("executeToolCall checks the AI's arguments before anything runs", () =>
 });
 
 describe("grouping", () => {
-  const entry = (date: string, cents: number, category: string | null = null): EntryRow => ({
+  const entry = (
+    date: string,
+    cents: number,
+    category: string | null = null,
+    spaceId = "s",
+  ): EntryRow => ({
     id: date + cents,
+    spaceId,
     type: "expense",
     amountCents: cents,
     gstCents: 0,
@@ -195,6 +203,15 @@ describe("grouping", () => {
     expect(groupEntries(entries, "category")).toEqual([
       { name: "Uncategorised", total: "$9.00", count: 1 },
       { name: "Fuel", total: "$4.00", count: 2 },
+    ]);
+  });
+
+  it("totals each Space by name, biggest first (step 4.7)", () => {
+    const names = { k: "Maya's Kitchen", p: "Personal" };
+    const entries = [entry("2026-11-01", 500, null, "p"), entry("2026-11-02", 900, null, "k")];
+    expect(groupEntries(entries, "space", names)).toEqual([
+      { name: "Maya's Kitchen", total: "$9.00", count: 1 },
+      { name: "Personal", total: "$5.00", count: 1 },
     ]);
   });
 

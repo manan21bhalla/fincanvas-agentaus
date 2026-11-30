@@ -313,6 +313,9 @@ export function SpaceFeed({ spaceId }: { spaceId: string }) {
           <Link href="/">FinCanvas</Link> / Spaces
         </p>
         <h1>{load.space.name}</h1>
+        <p className="muted">
+          <Link href={`/spaces/${spaceId}/settings`}>Settings</Link>
+        </p>
         {load.space.description && <p className="muted">{load.space.description}</p>}
 
         <form

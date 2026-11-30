@@ -112,6 +112,183 @@ combines). Schema: `meResponseSchema` in `packages/shared/src/me.ts`.
 
 401 when you're not signed in.
 
+## Spaces
+
+### `GET /api/templates`
+
+No login needed. The 10 Space templates (step 4.3), for the template picker: `slug`, `title`,
+`description`, `defaultName`, `asksGst`, and `target` (the question to ask) when the template
+has a goal that needs an amount. Schema: `templatesResponseSchema` in
+`packages/shared/src/spaces.ts`.
+
+```json
+{
+  "templates": [
+    {
+      "slug": "personal-budget",
+      "title": "Personal Budget",
+      "description": "Everyday money: pay in, rent, bills, groceries and the rest out.",
+      "defaultName": "Personal",
+      "target": { "question": "Monthly spending budget (optional)", "example": "2500" },
+      "asksGst": false
+    }
+  ]
+}
+```
+
+### `POST /api/spaces/draft`
+
+**Needs login.** The AI proposes a Space from a sentence (step 4.5). **Nothing is created**: the
+picker shows the draft to customise, then sends it to `POST /api/spaces`.
+
+```json
+{ "sentence": "I walk dogs on weekends and sell homemade treats at the Saturday market." }
+```
+
+**200**, always with a blueprint:
+
+```json
+{
+  "blueprint": { "space": { "name": "Dog walking", "description": "I walk dogs…" }, "categories": { … } },
+  "template": "small-business",
+  "fallback": false,
+  "costMicroAud": 9000
+}
+```
+
+When the AI can't shape it (two replies that don't fit, or Agentaus unreachable), `fallback` is
+`true`, `template` is `null`, the blueprint is blank with the sentence as its description, and
+`note` says so. **400** for an empty sentence or one over 500 characters; **503** when
+`AGENTAUS_API_KEY` isn't set; **401** when you're not signed in. Costs about a cent.
+
+### `POST /api/spaces`
+
+**Needs login.** Two ways to make a Space.
+
+**From a template, as it is** (step 4.3):
+
+```json
+{ "template": "small-business", "name": "Sam's Café", "target": "12000", "gst_registered": true }
+```
+
+`template` is one of the 10 slugs; `name` is required; `target` (the goal's amount) and
+`gst_registered` are optional and only used by templates that ask for them. With no `target`,
+the template adds a task to set one instead of a goal.
+
+**From a blueprint** (step 4.2): any blueprint, for example a template the user customised: the Space and everything
+it starts with, in one transaction. Either way, the result is checked as a blueprint. The blueprint's full shape is `spaceBlueprintSchema` in
+`packages/shared/src/blueprint.ts`; see [Spaces and blueprints](internals/spaces-and-blueprints.md).
+The smallest one is just a name:
+
+```json
+{ "blueprint": { "space": { "name": "Holiday fund" } } }
+```
+
+A fuller one:
+
+```json
+{
+  "blueprint": {
+    "space": { "name": "Tutoring", "description": "Maths tutoring on weekends" },
+    "categories": { "income": ["Lessons"], "expense": ["Books", "Travel"] },
+    "boards": [
+      {
+        "name": "Overview",
+        "cards": [
+          {
+            "type": "number",
+            "x": 0,
+            "y": 0,
+            "w": 6,
+            "h": 2,
+            "recipe": {
+              "title": "Income this month",
+              "measure": "income",
+              "range": "this_month",
+              "chart": "number"
+            }
+          },
+          {
+            "type": "chart",
+            "x": 0,
+            "y": 2,
+            "w": 12,
+            "h": 4,
+            "recipe": {
+              "title": "Income by month",
+              "measure": "income",
+              "range": "last_6_months",
+              "group_by": "month",
+              "chart": "line"
+            }
+          }
+        ]
+      }
+    ],
+    "goals": [{ "type": "sales_target", "name": "Monthly", "target": "800", "period": "month" }],
+    "suggested_tasks": [{ "title": "Add your first lesson", "due_in_days": 0 }]
+  }
+}
+```
+
+**201**:
+
+```json
+{
+  "space": { "id": "019…", "name": "Tutoring" },
+  "created": {
+    "categories": 3,
+    "boards": 1,
+    "cards": 2,
+    "charts": 2,
+    "folders": 0,
+    "goals": 1,
+    "tasks": 1,
+    "memories": 0,
+    "linksOut": 0,
+    "addedToOverviews": 1
+  }
+}
+```
+
+`addedToOverviews`: your existing Overviews now read the new Space too. A blueprint with
+`"links": "all_my_spaces"` (an Overview) reads all your other Spaces (`linksOut`).
+
+**400** when the blueprint is wrong, with every problem and where it is:
+
+```json
+{
+  "error": "The blueprint has problems.",
+  "problems": ["goals.0.target: The amount must be more than $0"]
+}
+```
+
+**409** when you already have a Space with that name (capitals don't count):
+`{ "error": "You already have a Space called \"Tutoring\"" }`. **401** when you're not signed in.
+
+### `GET /api/spaces/:spaceId/links`
+
+**Needs login.** Which of your other Spaces this one reads (step 4.7b): every other Space you
+have (never deleted ones), ticked when linked. **404** for a Space that isn't yours.
+
+```json
+{
+  "space": { "id": "019…", "name": "Overview" },
+  "choices": [
+    { "id": "019…", "name": "Maya's Kitchen", "linked": true },
+    { "id": "019…", "name": "Personal", "linked": false }
+  ]
+}
+```
+
+### `PUT /api/spaces/:spaceId/links`
+
+**Needs login.** Sets exactly which Spaces this one reads, replacing what was there:
+`{ "readsSpaceIds": ["019…"] }` (an empty list unlinks everything). Answers like the `GET`.
+**400** if any id isn't another of your own, non-deleted Spaces (nothing changes); **404** for a
+Space that isn't yours. The Space's charts that read linked Spaces follow, and the change is in
+the audit log.
+
 ## Runs and the live feed
 
 All signed in only, and only ever in your own Spaces: someone else's Space, run, step or card is
@@ -182,11 +359,29 @@ Agentaus credit.
 
 ## Trying it in Postman
 
-1. Make a collection with a variable `base` = `http://localhost:8080`.
-2. On every POST, add the headers `Origin: http://localhost:8080` and
-   `Content-Type: application/json`.
-3. Postman keeps the session cookie for you after sign-in.
-4. Run in order: `GET /api/me` (401), sign in as Maya, `GET /api/me` (her 3 Spaces), sign out,
-   `GET /api/me` (401 again).
+**Import the collection:** in Postman, **Import** → choose
+[`docs/fincanvas.postman_collection.json`](fincanvas.postman_collection.json). It has every
+endpoint on this page (25 requests in 7 folders), with example bodies and these collection
+variables:
 
-Postman's own workspace files (`.postman/`, `postman/`) are personal and git ignores them.
+| Variable                                | What it is                                                                      |
+| --------------------------------------- | ------------------------------------------------------------------------------- |
+| `baseUrl`                               | `http://localhost:8080` (Caddy, so cookies work as in production)               |
+| `email`, `password`                     | Maya's demo login; change them to sign in as Arjun                              |
+| `spaceId`, `otherSpaceId`, `overviewId` | Filled in by **Me and my Spaces** (Maya's Kitchen, Personal, Overview)          |
+| `newSpaceId`                            | Filled in by each "Create…" request                                             |
+| `runId`, `sequence`, `actionId`         | Filled in by **Run history**, **One run with its steps**, **Waiting approvals** |
+| `draftBlueprint`                        | Filled in by **Draft from a sentence**, sent by **Create from the last draft**  |
+
+**Run it in order:** 2 · Login → **Sign in as Maya**, then 3 · You → **Me and my Spaces**; after
+that any request works. Or right-click the collection → **Run** to go through all of it (the
+folders are numbered in a working order; sign-out and sign-up come last because they change who
+you are). Postman keeps the session cookie, and the collection adds the `Origin` header that
+Better Auth checks on POSTs. Requests marked "streams" show the live events as they arrive.
+Run `pnpm db:seed` afterwards to reset the demo data.
+
+**Keep it in step:** when you add or change an endpoint, add or change it in the collection too
+(edit it in Postman, then **Export** as Collection v2.1 over this file), in the same pull request.
+
+Postman's own workspace folders (`.postman/`, `postman/`) are personal and git ignores them; the
+collection file isn't in one of them, so it's kept.

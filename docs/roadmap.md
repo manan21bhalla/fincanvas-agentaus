@@ -20,14 +20,14 @@ ticks made there stayed on one machine.
 
 ## Where we are
 
-| Phase                                  | Status                                              |
-| -------------------------------------- | --------------------------------------------------- |
-| 0 · Setup                              | Mostly done: 0.9, 0.11, 0.12 left                   |
-| 1 · Data model                         | **Done**                                            |
-| 2 · Agent loop                         | **Done**                                            |
-| 3 · Live feed                          | **Done**: gate passed 3/3. Try it at `/spaces/<id>` |
-| 4 · Spaces                             | Next                                                |
-| 5.1–5.3, 8.1, 10.2, 12.1, 7.1–7.4, 6.1 | Can start now, no database or loop needed           |
+| Phase                             | Status                                              |
+| --------------------------------- | --------------------------------------------------- |
+| 0 · Setup                         | Mostly done: 0.9, 0.11, 0.12 left                   |
+| 1 · Data model                    | **Done**                                            |
+| 2 · Agent loop                    | **Done**                                            |
+| 3 · Live feed                     | **Done**: gate passed 3/3. Try it at `/spaces/<id>` |
+| 4 · Spaces                        | In progress (Taran): 4.1–4.7 done; 4.8 next         |
+| 5.1–5.3, 8.1, 10.2, 12.1, 7.1–7.4 | Can start now, no database or loop needed           |
 
 ---
 
@@ -104,14 +104,21 @@ Goal: users watch each step appear and can tap one to see the data behind it.
 
 Goal: create a Space three ways, link Spaces, and build an Overview.
 
-- [ ] **4.1** Blueprint schema (Zod, in `shared`) · _needs 6.1_
-- [ ] **4.2** `applyBlueprint`: validate and create everything in one transaction
-- [ ] **4.3** 10 templates: Job or Gig, Personal Budget, Savings Goal, Freelancer, Small Business,
+**(Taran, in progress.)** Order: 4.1 → 4.2 → 4.7 → 4.3 → 4.3b → 4.4 → 4.5 → 4.6 → 4.7b → 4.8 → 4.9. The gate (4.10)
+waits for charts to be drawn (6.7).
+
+- [x] **4.1** Blueprint schema (Zod, in `shared`), with the chart recipe schema (6.1)
+- [x] **4.2** `applyBlueprint`: validate and create everything in one transaction; `POST /api/spaces`
+- [x] **4.3** 10 templates: Job or Gig, Personal Budget, Savings Goal, Freelancer, Small Business,
       Rental Property, Event Budget, Shared House, Tax Time, Overview
-- [ ] **4.4** Template picker screen
-- [ ] **4.5** Create a Space from a sentence (`extract` with the blueprint schema)
-- [ ] **4.6** Create from blank
-- [ ] **4.7** Linked Spaces: read tools take Space ids, the server checks each link
+- [x] **4.3b** Change categories by chat: `rename_category`, `remove_category` (archived, so past
+      entries keep them)
+- [x] **4.4** Template picker screen, with a customise step (untick, add your own, goal amount, GST)
+- [x] **4.5** Create a Space from a sentence ("Describe it": the AI picks a template, name,
+      categories and GST; the user checks it before it's made)
+- [x] **4.6** Create from blank ("Start blank" on the picker)
+- [x] **4.7** Linked Spaces: read tools take Space names, the server checks each link; a settings
+      page ticks which Spaces each one reads (4.7b)
 - [ ] **4.8** Overview Space, linked to the others
 - [ ] **4.9** Money-only guard: friendly fixed message for non-money requests
 - [ ] 🚩 **4.10** Phase 4 gate
@@ -140,7 +147,7 @@ Goal: money data goes in by sentence, photo or PDF, never a form.
 
 Goal: "Show my sales growth this year" puts a living chart on a board that updates itself.
 
-- [ ] **6.1** Chart recipe schema (`shared/src/charts`) · _can start now_
+- [x] **6.1** Chart recipe schema (`shared/src/charts`), done early with 4.1
 - [ ] **6.2** Recipe compiler: recipe to safe, parameterised SQL; the AI never writes SQL
 - [ ] **6.3** Comparison maths: change in dollars and percent, with the money helpers
 - [ ] **6.4** `create_chart` / `update_chart` tools

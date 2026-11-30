@@ -20,11 +20,16 @@ Anyone can add to it.
 
 ## AI answers and accuracy
 
-- [ ] **Overview says "$0.00".** Asked "How much did I earn in November?", the Overview Space reads
-      only its own entries (none) instead of the Spaces it links to. Looks like a real answer, so
-      it misleads. · **Soon** · Fix in 4.7 (read tools take linked Space ids). A 20-minute stopgap:
-      when a Space has no entries but has links, the tool says so and the AI explains it can't
-      combine them yet.
+- [x] **Overview says "$0.00".** Asked "How much did I earn in November?", the Overview Space read
+      only its own entries (none). Fixed in 4.7: an Overview reads the Spaces it links to.
+- [ ] **Open-ended savings goals.** A savings goal must have a deadline (database rule), so
+      templates default to 12 months. If users want "save $1,500, no rush", drop the rule with a
+      migration and show progress without a per-week amount. · **Later** · 10.3
+- [ ] **One budget for a whole event.** Goals are per period (week, month…), so Event Budget has
+      no goal, only a task. A one-off budget type would fit events and trips. · **Later** · 10.3
+- [ ] **Names ignore capitals but not accents.** "cafe rio" doesn't find "Café Rio" (categories,
+      contacts, Spaces). People often type without accents. · **Soon** · Strip accents in
+      `sameName` (`normalize("NFD")` and drop the marks).
 - [ ] **No GST totals.** `query_entries` returns totals but not GST, so "How much GST did I collect?"
       can't be answered. The risk is the AI adding up example rows instead. · **Soon** · Add
       `gst_total` to `query_entries`, or wait for Phase 7.
@@ -55,19 +60,34 @@ Anyone can add to it.
 
 ## Backend and data
 
+- [ ] **Drafting a Space isn't recorded in `agent_runs`.** A draft has no Space yet, and runs belong
+      to a Space, so its cost (about a cent) isn't saved anywhere. · **Later** · 11.4 (spend cap)
+      or 13.4 (cost dashboard): record per-user calls that aren't runs.
+
 - [ ] **Stuck runs.** If the server stops mid-run, the run stays `running` forever. If it stops
       right after an approval click, the action shows `approved` but never ran. · **Later** · 10.1
       (worker clean-up job) or Phase 11.
 - [ ] **No sanity checks when saving entries:** future dates and very large amounts are accepted
       as they are. · **Soon** · 5.6: ask to confirm, or mark "needs review".
+- [ ] **Charts name their categories.** A chart recipe keeps category names. Renames are
+      followed since 4.3b; a removed category stays in a chart's filter, and recipes in an Overview
+      that name a linked Space's categories aren't updated. · **Soon** · 6.2: resolve names to ids
+      when a recipe is saved.
+- [ ] **Two Spaces with the same name at the same moment.** The name check and the insert share a
+      transaction but not a lock, so two requests in the same instant could both pass. Unlikely
+      for one person. · **Later** · A unique index on (owner, lower(name)) for non-deleted Spaces.
 - [ ] **`query_entries` adds up in JavaScript**, loading up to 10,000 rows. Exact, but slow once
       Spaces are big. · **Later** · Move to SQL `SUM` / `GROUP BY` when needed.
 - [ ] **Undo for edits.** `update_entry` runs without approval (decided); an "Undo" on the step,
       restoring the before values from `audit_log`, would make that safe. · **Soon** · 3.5 or 5.6.
-- [ ] **Record the `update_entry` decision** as #40 in
+- [x] **Record the `update_entry` decision** as #47 (Phase 3 used up to #46) in
       [internals/decisions.md](internals/decisions.md). · **Now**
 
 ## Frontend
+
+- [ ] **No automated browser test for the picker yet.** 4.4 was checked by driving it in a headless
+      browser by hand (pick, customise, create, taken name, blank). · **Soon** · Make it a
+      Playwright test in 12.4.
 
 - [ ] **The UI is getting messy.** Planned: one focused pass later with a design system, layout,
       mobile, and loading and empty states; the Space feed and sign-in pages first. · **Later** ·

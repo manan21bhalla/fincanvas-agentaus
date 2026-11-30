@@ -63,6 +63,9 @@ export function AccountPanel() {
           Sign out
         </button>
       </p>
+      <p>
+        <Link href="/spaces/new">+ New Space</Link>
+      </p>
       {spaces.length === 0 ? (
         <p className="muted">You don&apos;t have any Spaces yet.</p>
       ) : (
