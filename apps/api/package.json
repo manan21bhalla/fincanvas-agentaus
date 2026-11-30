@@ -11,7 +11,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "phase-2-gate": "tsx --env-file-if-exists=.env scripts/phase-2-gate.ts"
+    "phase-2-gate": "tsx --env-file-if-exists=.env scripts/phase-2-gate.ts",
+    "phase-3-gate": "tsx --env-file-if-exists=.env scripts/phase-3-gate.ts"
   },
   "dependencies": {
     "@better-auth/prisma-adapter": "catalog:",

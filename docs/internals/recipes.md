@@ -71,7 +71,11 @@ Step-by-step ways to add common things, following how the codebase already does 
 4. In `run(ctx, input)`: **filter every query by `ctx.spaceId`** and leave out deleted rows. Do all
    maths with the money helpers. Throw `ToolInputError` with a message that tells the AI how to fix
    the call (list the valid choices).
-5. Return `{ data, refs }`: small data with amounts already formatted (`formatAud`), and the ids of
+5. Add its label template to `LABEL_TEMPLATES` in `tools/labels.ts` and write `label(input,
+spaces)` with `fillLabel` ("Pulling income for November 2026"; use `fromSpace` if it can read a
+   linked Space), and `summary(data)` ("$13,039.50
+   from 11 entries"): what the live feed shows when the step starts and finishes. Keep both short
+   and true. Then return `{ data, refs }` from `run`: small data with amounts already formatted (`formatAud`), and the ids of
    the rows behind any figure in `refs`.
 6. **If it changes data**, do the change and `writeAudit` in one `ctx.db.$transaction`.
    Set `risk`: `"safe"` for reading, drafting and filing; `"needs_approval"` for sending, deleting

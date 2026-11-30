@@ -58,19 +58,22 @@ async function ask(userId: string, spaceId: string, prompt: string): Promise<Run
     userId,
     spaceId,
     prompt,
+    // The live feed, as it arrives (step 3.1's events).
     onEvent(event) {
-      if (event.type === "step") {
-        const { sequence, label, status, durationMs, entryIds } = event.step;
-        const rows = entryIds.length
-          ? `, ${entryIds.length} ${entryIds.length === 1 ? "entry" : "entries"}`
-          : "";
-        console.log(`  Step ${sequence}: ${label} (${status}, ${durationMs} ms${rows})`);
+      if (event.type === "step_started") {
+        console.log(`  … ${event.data.label}`);
+      } else if (event.type === "step_finished") {
+        const { sequence, status, summary, durationMs } = event.data;
+        const mark = status === "succeeded" ? "✓" : "✗";
+        console.log(`  ${mark} Step ${sequence}: ${summary} (${durationMs} ms)`);
       } else if (event.type === "approval_needed") {
-        console.log(`  APPROVAL CARD: ${event.action.title}?  [Approve] [Cancel]`);
-      } else if (event.type === "text") {
+        console.log(`  APPROVAL CARD: ${event.data.title}?  [Approve] [Cancel]`);
+      } else if (event.type === "text_delta") {
         if (!streaming) process.stdout.write("  A: ");
         streaming = true;
-        process.stdout.write(event.text);
+        process.stdout.write(event.data.text);
+      } else if (event.type === "run_failed") {
+        console.log(`  Run failed: ${event.data.message}`);
       }
     },
   });

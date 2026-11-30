@@ -849,6 +849,9 @@ model RunStep {
   sequence   Int
   /// Plain-English label shown to the user.
   label      String
+  /// The step's short result, written by our code: "$13,039.50 from 11 entries" (Phase 3).
+  /// Null for steps saved before it was recorded.
+  summary    String?
   /// The tool called, if this step called one.
   toolName   String?    @map("tool_name")
   input      Json?

@@ -153,7 +153,7 @@ describe.skipIf(!url)("Phase 2 tools in Postgres", () => {
       const result = await ok("query_entries", november);
       expect(result.data).toMatchObject({ total: "$1,700.49", count: 4, type: "income" });
       // Without group_by, the AI is told not to add up the examples itself.
-      expect(result.data.note).toContain("never add up the examples");
+      expect(result.data.note).toContain("Never add up or compare the examples yourself");
       expect(new Set(result.refs)).toEqual(new Set([ids.nov1, ids.nov2, ids.nov3, ids.refund]));
       // Newest first, ready-formatted for the AI to quote.
       expect(result.data.examples[0]).toEqual({
@@ -179,7 +179,7 @@ describe.skipIf(!url)("Phase 2 tools in Postgres", () => {
     it("groups by category and by week", async () => {
       const byCategory = await ok("query_entries", { ...november, group_by: "category" });
       expect(byCategory.data).not.toHaveProperty("note");
-      expect(byCategory.label).toBe("Pulling income by category for November 2026");
+      expect(byCategory.label).toBe("Pulling income for November 2026, by category");
       expect(byCategory.data.groups).toEqual([
         { name: "Sales", total: "$1,600.50", count: 3 },
         { name: "Uncategorised", total: "$99.99", count: 1 },
@@ -190,6 +190,55 @@ describe.skipIf(!url)("Phase 2 tools in Postgres", () => {
         "Week of 23 Nov 2026",
         "Week of 30 Nov 2026",
       ]);
+    });
+
+    it("compares with an earlier period: our code works out the change, and both periods' entries are behind it", async () => {
+      const result = await ok("query_entries", {
+        ...november,
+        compare_from: "2026-10-01",
+        compare_to: "2026-10-31",
+      });
+      // November $1,700.49 against October's $310.00: +$1,390.49, which is +448.5% rounded to +449%.
+      expect(result.data).toMatchObject({
+        total: "$1,700.49",
+        comparison: {
+          from: "2026-10-01",
+          to: "2026-10-31",
+          total: "$310.00",
+          count: 1,
+          change: "+$1,390.49",
+          change_percent: "+449%",
+        },
+      });
+      expect(result.refs).toHaveLength(5);
+      expect(result.summary).toBe("$1,700.49 vs $310.00 (+449%)");
+      expect(result.label).toBe("Pulling income for November 2026 vs October 2026");
+
+      // A drop is signed too, and a change from nothing has no percentage.
+      const drop = await ok("query_entries", {
+        ...november,
+        from: "2026-10-01",
+        to: "2026-10-31",
+        compare_from: "2026-11-01",
+        compare_to: "2026-11-30",
+      });
+      expect(drop.data.comparison).toMatchObject({ change: "-$1,390.49", change_percent: "-82%" });
+      const fromNothing = await ok("query_entries", {
+        ...november,
+        compare_from: "2020-01-01",
+        compare_to: "2020-01-31",
+      });
+      expect(fromNothing.data.comparison).toMatchObject({
+        total: "$0.00",
+        change: "+$1,700.49",
+        change_percent: null,
+      });
+    });
+
+    it("needs both ends of a comparison period", async () => {
+      expect(await fails("query_entries", { ...november, compare_from: "2026-10-01" })).toContain(
+        "compare_to",
+      );
     });
 
     it("says which categories exist when given an unknown one", async () => {

@@ -21,6 +21,7 @@ For developers: how it works inside, not just how to use it. Start at
 | [Codebase map](internals/codebase-map.md)   | What every folder and important file is for, and who may import whom                    |
 | [Request flows](internals/request-flows.md) | What happens, step by step, when a page loads, someone signs in, a protected route runs |
 | [Agent loop](internals/agent-loop.md)       | How a prompt becomes an answer, and how far Phase 2 has got                             |
+| [Live feed](internals/live-feed.md)         | The events a run streams while it works, and how far Phase 3 has got                    |
 | [Recipes](internals/recipes.md)             | How to add a route, a table, a test, a page, a setting                                  |
 | [Decisions](internals/decisions.md)         | Why we chose what we chose                                                              |
 

@@ -6,6 +6,7 @@ export { asData, buildSystemMessage, PROMPT_VERSION, SYSTEM_RULES } from "./syst
 export * from "./tools/index";
 export {
   FIRST_STEP_LABEL,
+  THINKING_LABEL,
   HISTORY_MESSAGES,
   MAX_PROMPT_LENGTH,
   MAX_ROUNDS,
@@ -20,3 +21,4 @@ export {
   listPendingActions,
 } from "./approvals";
 export type { DecideActionOptions, DecideResult } from "./approvals";
+export { entryIdsOf, getRun, getStepDetail, listRuns, MAX_RUN_HISTORY } from "./runs";

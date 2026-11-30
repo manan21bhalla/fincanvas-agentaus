@@ -1,6 +1,7 @@
 import type { ToolDefinition } from "@fincanvas/agent";
 import type { Db } from "@fincanvas/db";
 import { z } from "zod";
+import type { LabelSpaces } from "./labels";
 
 /**
  * What every tool runs with. The Space is the one the run is in; the user is the signed-in
@@ -17,6 +18,8 @@ export interface ToolContext {
    * needs-approval tool runs instead of waiting. The AI can never set it.
    */
   approved?: boolean;
+  /** Names of the run's Space and its linked Spaces, by id, so labels can name a linked read. */
+  spaceNames?: Record<string, string>;
 }
 
 /** What a tool's code returns: data for the AI, and the ids of the rows behind any figure. */
@@ -37,7 +40,12 @@ export interface Tool<S extends z.ZodType = z.ZodType, T = unknown> {
    * The run step's plain-English label, from the checked input: "Pulling income for November
    * 2026". Written in code, never by the AI. Phase 3 turns these into the live feed.
    */
-  label(input: z.output<S>): string;
+  label(input: z.output<S>, spaces: LabelSpaces): string;
+  /**
+   * The step's short result summary for the live feed, from what run() returned: "$13,039.50
+   * from 11 entries", "Saved 1 entry". Written in code, never by the AI.
+   */
+  summary(data: T): string;
   /**
    * "safe" tools run straight away (read, draft, file). "needs_approval" tools (send, delete,
    * schedule) only run once the user says yes: until then the call is saved as a pending action.
@@ -102,6 +110,8 @@ export type ToolCallResult =
       name: string;
       /** The step label for the live feed. */
       label: string;
+      /** The step's short result summary for the live feed. */
+      summary: string;
       input: unknown;
       data: unknown;
       refs: string[];
@@ -114,6 +124,8 @@ export type ToolCallResult =
       ok: false;
       name: string;
       label: string;
+      /** "Couldn't do this: …", for the live feed. */
+      summary: string;
       /** The parsed arguments, when they could be read. */
       input?: unknown;
       /** What the AI is told. Never includes internal details. */
@@ -137,7 +149,25 @@ function failure(
   error: string,
   extra: { input?: unknown; cause?: unknown } = {},
 ): ToolCallResult {
-  return { ok: false, name, label, error, content: JSON.stringify({ error }), ...extra };
+  const summary = `Couldn't do this: ${firstSentence(error)}`;
+  return { ok: false, name, label, summary, error, content: JSON.stringify({ error }), ...extra };
+}
+
+/** The first sentence or line of an error, short enough for one line of the feed. */
+function firstSentence(text: string): string {
+  const line = text.split("\n")[0] ?? "";
+  const end = line.search(/[.!?](\s|$)/);
+  const sentence = end === -1 ? line : line.slice(0, end + 1);
+  return sentence.length > 120 ? `${sentence.slice(0, 119)}…` : sentence;
+}
+
+/** Hooks the loop uses to follow a call as it runs. */
+export interface ToolCallHooks {
+  /**
+   * Called once, as soon as the step's label is known (after the arguments are read and
+   * checked), before the tool runs: the moment the live feed shows "step_started".
+   */
+  onStart?(label: string): void;
 }
 
 /** The label when the input couldn't be read, so there's nothing to describe. */
@@ -152,10 +182,31 @@ export async function executeToolCall(
   tools: readonly Tool[],
   ctx: ToolContext,
   call: { name: string; arguments: string },
+  hooks: ToolCallHooks = {},
 ): Promise<ToolCallResult> {
+  const result = await runToolCall(tools, ctx, call, (label) => hooks.onStart?.(label));
+  return result;
+}
+
+async function runToolCall(
+  tools: readonly Tool[],
+  ctx: ToolContext,
+  call: { name: string; arguments: string },
+  onStart: (label: string) => void,
+): Promise<ToolCallResult> {
+  let started = false;
+  const start = (label: string) => {
+    if (!started) onStart(label);
+    started = true;
+  };
+  const failed = (...args: Parameters<typeof failure>) => {
+    start(args[1]);
+    return failure(...args);
+  };
+
   const tool = tools.find((t) => t.name === call.name);
   if (!tool) {
-    return failure(
+    return failed(
       call.name,
       fallbackLabel(call.name),
       `Unknown tool "${call.name}". Available: ${tools.map((t) => t.name).join(", ")}.`,
@@ -166,7 +217,7 @@ export async function executeToolCall(
   try {
     raw = call.arguments.trim() === "" ? {} : JSON.parse(call.arguments);
   } catch {
-    return failure(
+    return failed(
       tool.name,
       fallbackLabel(tool.name),
       "The arguments were not valid JSON. Send a JSON object.",
@@ -175,7 +226,7 @@ export async function executeToolCall(
 
   const parsed = tool.input.safeParse(raw);
   if (!parsed.success) {
-    return failure(
+    return failed(
       tool.name,
       fallbackLabel(tool.name),
       `Invalid arguments:\n${z.prettifyError(parsed.error)}`,
@@ -183,7 +234,8 @@ export async function executeToolCall(
     );
   }
 
-  const label = tool.label(parsed.data);
+  const label = tool.label(parsed.data, ctx);
+  start(label);
   try {
     await assertSpaceAccess(ctx);
     if (tool.risk === "needs_approval" && !ctx.approved) {
@@ -194,6 +246,7 @@ export async function executeToolCall(
       ok: true,
       name: tool.name,
       label,
+      summary: tool.summary(output.data),
       input: raw,
       data: output.data,
       refs: output.refs,
@@ -247,6 +300,7 @@ async function holdForApproval(
     ok: true,
     name: tool.name,
     label: `Asking you to approve: ${title}`,
+    summary: "Waiting for your approval",
     input: raw,
     data,
     refs: [],

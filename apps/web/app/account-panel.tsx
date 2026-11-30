@@ -66,7 +66,9 @@ export function AccountPanel() {
           <ul>
             {spaces.map((space) => (
               <li key={space.id}>
-                <strong>{space.name}</strong>
+                <Link href={`/spaces/${space.id}`}>
+                  <strong>{space.name}</strong>
+                </Link>
                 {space.description && <span className="muted"> · {space.description}</span>}
               </li>
             ))}

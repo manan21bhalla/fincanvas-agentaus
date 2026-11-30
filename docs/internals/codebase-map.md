@@ -41,24 +41,25 @@ Express 5. The only process that holds secrets.
 | `src/routes/health.ts`    | `GET /api/health`                                                                                                                                                                             |
 | `src/routes/me.ts`        | `GET /api/me`: the signed-in user and their Spaces. The first route that enforces "only your own Spaces"                                                                                      |
 | `src/dev/hello.ts`        | `GET /api/dev/hello`: the Phase 0 streaming test, development only                                                                                                                            |
-| `src/dev/agent.ts`        | `POST /api/dev/agent` (runs the agent loop, streams its events), `GET`/`POST /api/dev/actions` (approval cards). Signed in, development only                                                  |
-| `scripts/phase-2-gate.ts` | The Phase 2 gate (step 2.7): signs in as Maya, runs the gate prompts through `/api/dev/agent`, checks them against the database                                                               |
+| `src/routes/runs.ts`      | The run endpoints (Phase 3): start a run and stream its live feed, the history, one run, one step, approval cards                                                                             |
+| `scripts/phase-2-gate.ts` | The Phase 2 gate (step 2.7): signs in as Maya, runs the gate prompts through the run endpoint, checks them against the database                                                               |
+| `scripts/phase-3-gate.ts` | The Phase 3 gate (step 3.7): times the live steps, taps each "Pulling" step and checks its entries against the database                                                                       |
 | `tests/helpers/api.ts`    | `startApi`, a cookie-keeping test `browser`, test login settings, `createTestDb`                                                                                                              |
 
 ## apps/web: the pages
 
 Next.js 16 (App Router). Talks only to the API, over the same address.
 
-| File                                | What it's for                                                                                  |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `app/layout.tsx`, `app/globals.css` | The page shell and placeholder styles (the real design comes in Phase 6)                       |
-| `app/page.tsx`                      | Home: API status and the account panel                                                         |
-| `app/api-status.tsx`                | "API: connected", from `GET /api/health`                                                       |
-| `app/account-panel.tsx`             | Who's signed in and their Spaces, from `GET /api/me`; Sign out                                 |
-| `app/sign-in/`, `app/sign-up/`      | The login pages. `page.tsx` is the page, `*-form.tsx` the interactive form                     |
-| `lib/auth-client.ts`                | Better Auth's browser client, and `friendlyAuthError` (error codes in plain English)           |
-| `app/dev/hello/`                    | The hidden streaming test page                                                                 |
-| `app/dev/agent/`                    | The hidden agent test page: Space, prompt, live steps, approval cards, answer, tokens and cost |
+| File                                | What it's for                                                                        |
+| ----------------------------------- | ------------------------------------------------------------------------------------ |
+| `app/layout.tsx`, `app/globals.css` | The page shell and placeholder styles (the real design comes in Phase 6)             |
+| `app/page.tsx`                      | Home: API status and the account panel                                               |
+| `app/api-status.tsx`                | "API: connected", from `GET /api/health`                                             |
+| `app/account-panel.tsx`             | Who's signed in and their Spaces, from `GET /api/me`; Sign out                       |
+| `app/sign-in/`, `app/sign-up/`      | The login pages. `page.tsx` is the page, `*-form.tsx` the interactive form           |
+| `lib/auth-client.ts`                | Better Auth's browser client, and `friendlyAuthError` (error codes in plain English) |
+| `app/dev/hello/`                    | The hidden streaming test page                                                       |
+| `app/spaces/[spaceId]/`             | A Space's page: prompt bar, live feed, step side panel, Try again, history (Phase 3) |
 
 ## packages/shared: used by the browser and the server
 
@@ -70,7 +71,9 @@ No Node-only code. Every shape both sides read lives here as a Zod schema.
 | `src/me.ts`                         | The shape of `GET /api/me`                                                                                          |
 | `src/auth.ts`                       | Password length rules (the API and the sign-up form both use them)                                                  |
 | `src/health.ts`, `src/dev-hello.ts` | Shapes for the health check and the streaming test                                                                  |
-| `src/dev-agent.ts`                  | Request, event and approval shapes shared by the agent test route and page                                          |
+| `src/live-feed.ts`                  | The live feed's events (step 3.1): one Zod schema each, the `LiveFeedEvent` type, and `parseLiveFeedEvent`          |
+| `src/live-feed-state.ts`            | `applyLiveFeedEvent`, `startFeed`, `feedFromRun`: what the feed shows, as pure functions the page draws             |
+| `src/runs.ts`                       | Shapes of the run endpoints: history, run detail, step detail with its entries, approvals                           |
 | `src/sse.ts`                        | Reading and writing server-sent events (streaming)                                                                  |
 
 ## packages/db: the database
@@ -117,6 +120,8 @@ talk to Agentaus and `packages/db` for data. Built up through Phase 2.
 | `src/tools/query-entries.ts`, `add-entries.ts`, `change-entry.ts`, `categories.ts` | The six Phase 2 tools                                                                                                                                                                                                                                                                                             |
 | `src/run-agent.ts`                                                                 | `runAgent`: one prompt answered. Run record, messages, tool rounds, steps, usage, 8-round limit                                                                                                                                                                                                                   |
 | `src/approvals.ts`                                                                 | `decideAction` (approve or reject a held call, once, owner only) and `listPendingActions`                                                                                                                                                                                                                         |
+| `src/runs.ts`                                                                      | `listRuns`, `getRun`, `getStepDetail`: saved runs read back, owner only                                                                                                                                                                                                                                           |
+| `src/tools/labels.ts`                                                              | `LABEL_TEMPLATES`, `fillLabel`, `fromSpace`: one label template per tool (step 3.3)                                                                                                                                                                                                                               |
 | `src/tools/index.ts`                                                               | `PHASE_2_TOOLS`, the list sent to Agentaus                                                                                                                                                                                                                                                                        |
 | `src/index.ts`                                                                     | What other packages may import                                                                                                                                                                                                                                                                                    |
 | `scripts/try-prompt.ts`, `scripts/try-agent.ts`                                    | Live checks against Agentaus with Maya's demo data                                                                                                                                                                                                                                                                |

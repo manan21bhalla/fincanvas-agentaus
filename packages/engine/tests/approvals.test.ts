@@ -85,7 +85,16 @@ describe.skipIf(!url)("approval gate in Postgres", () => {
       label: `Asking you to approve: ${title}`,
       status: "succeeded",
     });
-    expect(events.find((e) => e.type === "approval_needed")).toMatchObject({ action: { title } });
+    expect(events.find((e) => e.type === "approval_needed")).toMatchObject({
+      data: { title, toolName: "delete_entry", sequence: 1 },
+    });
+    expect(events.find((e) => e.type === "step_finished" && e.data.sequence === 1)).toMatchObject({
+      data: { summary: "Waiting for your approval", label: `Asking you to approve: ${title}` },
+    });
+    expect(events.at(-1)).toMatchObject({
+      type: "run_finished",
+      data: { status: "awaiting_approval", pendingActions: [{ title }] },
+    });
     expect(await db.entry.findUniqueOrThrow({ where: { id: entry.id } })).toMatchObject({
       deletedAt: null,
     });
@@ -134,7 +143,7 @@ describe.skipIf(!url)("approval gate in Postgres", () => {
     });
     expect(run.status).toBe("succeeded");
     expect(run.steps.at(-1)).toMatchObject({
-      sequence: 2,
+      sequence: 3,
       label: "Approved: Delete Groceries, Coles, $45.00 on 30 Nov 2026",
       status: "succeeded",
       dataRefs: [{ table: "entries", ids: [entry.id] }],

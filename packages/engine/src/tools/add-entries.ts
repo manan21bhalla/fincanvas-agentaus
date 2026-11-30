@@ -10,6 +10,7 @@ import {
   findContact,
   writeAudit,
 } from "./records";
+import { fillLabel, LABEL_TEMPLATES } from "./labels";
 import { defineTool, ToolInputError } from "./tool";
 
 /** Most entries one call may save ("several entries in one sentence", not a bank import). */
@@ -41,11 +42,15 @@ export const addEntries = defineTool({
   risk: "safe",
   label({ entries }) {
     const [first] = entries;
-    if (entries.length === 1 && first) {
-      return `Saving ${first.category ?? first.description}, ${formatAud(first.amount)}`;
-    }
-    return `Saving ${entries.length} entries`;
+    return fillLabel(LABEL_TEMPLATES.add_entries, {
+      entries:
+        entries.length === 1 && first
+          ? `${first.category ?? first.description}, ${formatAud(first.amount)}`
+          : `${entries.length} entries`,
+    });
   },
+  summary: (data: { saved: number }) =>
+    `Saved ${data.saved} ${data.saved === 1 ? "entry" : "entries"}`,
   async run(ctx, { entries }) {
     const space = await ctx.db.space.findUniqueOrThrow({
       where: { id: ctx.spaceId },

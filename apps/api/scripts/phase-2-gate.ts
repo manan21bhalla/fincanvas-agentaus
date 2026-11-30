@@ -4,10 +4,10 @@
  * The build guide: "the test page answers 'How much did I earn in November?' correctly for Maya,
  * 'I spent $45 on groceries' saves an entry, and both runs show their steps and token cost."
  *
- * Signs in as Maya over HTTP, runs both prompts through POST /api/dev/agent (the route the test
- * page uses), reads the streamed events exactly as the page does, and checks every claim against
+ * Signs in as Maya over HTTP, runs both prompts through POST /api/spaces/:id/runs (the run
+ * endpoint the live feed uses, step 3.2), reads the streamed events exactly as the page does, and checks every claim against
  * the database. Then it tidies up through the approval gate: it asks the agent to delete the $45
- * entry, checks nothing is deleted until approval, and approves it with POST /api/dev/actions/:id.
+ * entry, checks nothing is deleted until approval, and approves it with POST /api/actions/:id.
  *
  * Needs the app running (`pnpm dev`, Caddy on :8080) with the demo data seeded, and your key in
  * apps/api/.env. Run from the repo root:
@@ -17,14 +17,14 @@
  * Costs about 1.5 cents a time. The runs stay in the database like real ones.
  */
 import { createDb } from "@fincanvas/db";
+import { todayIn } from "@fincanvas/engine";
 import {
-  devActionResultSchema,
-  devAgentEventSchemas,
+  actionResultSchema,
   formatAud,
   meResponseSchema,
+  parseLiveFeedEvent,
   readSseEvents,
-  type DevAgentEventData,
-  type DevAgentStep,
+  type LiveFeedEventData,
 } from "@fincanvas/shared";
 
 const BASE = process.env.GATE_BASE_URL ?? "http://localhost:8080";
@@ -55,28 +55,34 @@ async function api(path: string, init: { method?: string; body?: unknown } = {})
 }
 
 interface Run {
-  steps: DevAgentStep[];
+  steps: LiveFeedEventData<"step_finished">[];
   text: string;
-  cards: DevAgentEventData<"approval_needed">[];
-  done: DevAgentEventData<"done">;
+  cards: LiveFeedEventData<"approval_needed">[];
+  done: {
+    runId: string;
+    status: string;
+    answer: string;
+    rounds: number;
+    usage: LiveFeedEventData<"run_finished">["usage"];
+  };
 }
 
-/** One prompt through the test page's route, read the way the page reads it. */
+/** One prompt through the run endpoint the feed uses, read the way the feed reads it. */
 async function runPrompt(spaceId: string, prompt: string): Promise<Run> {
-  const res = await api("/api/dev/agent", { method: "POST", body: { spaceId, prompt } });
-  if (!res.ok || !res.body)
-    throw new Error(`POST /api/dev/agent: HTTP ${res.status} ${await res.text()}`);
-  const run: Partial<Run> = { steps: [], text: "", cards: [] };
-  for await (const event of readSseEvents(res.body)) {
-    const data: unknown = JSON.parse(event.data);
-    if (event.event === "step") run.steps!.push(devAgentEventSchemas.step.parse(data));
-    if (event.event === "text") run.text += devAgentEventSchemas.text.parse(data).text;
-    if (event.event === "approval_needed")
-      run.cards!.push(devAgentEventSchemas.approval_needed.parse(data));
-    if (event.event === "done") run.done = devAgentEventSchemas.done.parse(data);
-    if (event.event === "error") throw new Error(devAgentEventSchemas.error.parse(data).message);
+  const res = await api(`/api/spaces/${spaceId}/runs`, { method: "POST", body: { prompt } });
+  if (!res.ok || !res.body) {
+    throw new Error(`POST /api/spaces/:id/runs: HTTP ${res.status} ${await res.text()}`);
   }
-  if (!run.done) throw new Error("The stream ended without a done event");
+  const run: Partial<Run> = { steps: [], text: "", cards: [] };
+  for await (const sse of readSseEvents(res.body)) {
+    const event = parseLiveFeedEvent(sse);
+    if (event.type === "step_finished") run.steps!.push(event.data);
+    if (event.type === "text_delta") run.text += event.data.text;
+    if (event.type === "approval_needed") run.cards!.push(event.data);
+    if (event.type === "run_finished") run.done = event.data;
+    if (event.type === "run_failed") run.done = { ...event.data, answer: event.data.message };
+  }
+  if (!run.done) throw new Error("The stream ended without run_finished or run_failed");
   return run as Run;
 }
 
@@ -166,13 +172,15 @@ async function gateOnce(round: number): Promise<void> {
   const entry = entries[0];
   check("the run succeeded", spent.done.status === "succeeded");
   check(
-    "it saved one $45.00 Groceries expense, from the AI, linked to the run",
+    "it saved one $45.00 Groceries expense for today in Maya's time zone, from the AI, linked to the run",
     entries.length === 1 &&
       entry?.amountCents === 4500 &&
       entry.type === "expense" &&
       entry.category?.name === "Groceries" &&
       entry.source === "ai" &&
       entry.agentRunId === spent.done.runId &&
+      // No date was given, so it's today where Maya is, not the server's (UTC) date.
+      entry.occurredOn.toISOString().slice(0, 10) === todayIn(me.user.timeZone).isoDate &&
       entry.deletedAt === null,
   );
   await checkStepsAndCost(spent);
@@ -190,11 +198,11 @@ async function gateOnce(round: number): Promise<void> {
       untouched?.deletedAt === null,
   );
   if (card) {
-    const res = await api(`/api/dev/actions/${card.id}`, {
+    const res = await api(`/api/actions/${card.id}`, {
       method: "POST",
       body: { decision: "approve" },
     });
-    const decided = devActionResultSchema.parse(await res.json());
+    const decided = actionResultSchema.parse(await res.json());
     console.log(`  Approved: ${decided.message}`);
     check(
       "approving deletes exactly that entry",
