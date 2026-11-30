@@ -4,9 +4,10 @@
 
 FinCanvas is an AI-powered, prompt-first finance platform for small businesses and individuals, built on the [Agentaus](https://agentaus.com.au) API by Trellis Data. Instead of menus, forms and accounting jargon, users get one prompt bar and a visual canvas of boards. AI agents build charts, answer money questions, create and send documents, organise files and remember the details, and users can watch every step the AI takes.
 
-> Status: in development for the ML Research Labs internship project brief (Agentaus). Working
-> now: login, Spaces with demo data, the AI agent with its tools and approval cards, the live feed,
-> and the receipt and payslip readers. To run and test it yourself, see [Run it yourself](#run-it-yourself).
+> Status: in development, as our project for an internship application to ML Research Labs
+> (built on Agentaus). Working now: login, Spaces with demo data, the AI agent with its tools and
+> approval cards, the live feed, and the receipt and payslip readers. To run and test it
+> yourself, see [Run it yourself](#run-it-yourself).
 
 ## The problem
 
@@ -246,3 +247,11 @@ Tests import the code they test with `../src/...`. Name test files `<module>.tes
 
 - Manan Bhalla ([@manan21bhalla](https://github.com/manan21bhalla))
 - Taran ([@Tarankalsi](https://github.com/Tarankalsi))
+
+## Licence
+
+**All rights reserved.** FinCanvas is proprietary, not open source: the code is public so it can be
+reviewed. You may view it, clone it and run it on your own computer to evaluate it (for example
+by following [Run it yourself](#run-it-yourself)), but not reuse, copy or distribute it. See
+[LICENSE](LICENSE) for the full terms. Agentaus belongs to Trellis Data and is used under their
+agreement.
