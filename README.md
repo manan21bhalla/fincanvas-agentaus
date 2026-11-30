@@ -65,6 +65,13 @@ How everything works, kept up to date as we build: **[docs/](docs/README.md)**: 
 Everything runs on your own computer: the web app, the API and a Postgres database in Docker.
 Only the AI calls go out, to Agentaus. Follow the steps in order: about 10 minutes the first time.
 
+**You get your own database, not ours.** There's no shared or hosted server to connect to. The
+setup creates a fresh, empty Postgres on your computer (step 2), builds its tables, and fills it
+with **made-up demo data**: two fictional users, Maya and Arjun, with three months of entries.
+Anything you add, ask or delete stays in your copy, and `pnpm db:seed` resets it whenever you
+like. You use your own Agentaus key, so the AI questions you ask are billed to your account
+(about 1 cent each). No real person's data is in the repo.
+
 ### 1. What you need
 
 | Tool                | Version                         | Check with      | Get it                                                                         |
